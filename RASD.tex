@@ -1,0 +1,292 @@
+%  Requirements Analysis and Specification Document (RASD) - Deliverable 1
+%  Real-Time Predictive Maintenance and Anomaly Detection System
+%  Software Engineering for Automation 
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+% ---- colours ----
+\definecolor{navy}{HTML}{2f75b6}
+\definecolor{navy2}{HTML}{2f75b6}
+\definecolor{greyc}{gray}
+
+% ---- headings ----
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy2}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{black!75}}{\thesubsubsection}{0.6em}{}
+
+% ---- captions ----
+\captionsetup{font=small,labelfont={it,color=greyc},textfont={it,color=greyc}}
+
+% ---- tables ----
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\hc}[1]{\textcolor{white}{\textbf{#1}}}     % header cell
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{6pt}
+
+% ---- header / footer ----
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\color{greyc}RASD -- Predictive Maintenance \& Anomaly Detection}
+\fancyhead[R]{\small\color{greyc}Version 1.0}
+\fancyfoot[C]{\small\color{greyc}\thepage}
+
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\hyphenpenalty=2000
+
+\begin{document}
+
+% ===================== TITLE PAGE =====================
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{2.5cm}
+{\Large\bfseries\color{navy} Software Engineering for Automation -- 2025 / 2026\par}
+\vspace{0.4cm}
+\vspace{2.2cm}
+{\Huge\bfseries Requirements Analysis and\\[0.2cm] Specification Document\par}
+\vspace{0.5cm}
+{\Large\color{greyc} (RASD)\par}
+\vspace{1.0cm}
+{\large\itshape\color{navy} Real-Time Predictive Maintenance and Anomaly Detection System\par}
+\vspace{2.2cm}
+{\large Version 1.0\par}
+\vspace{0.3cm}
+{\large Students: Serkan Basaran, Helin Geleri\par}
+\vspace{0.3cm}
+{\large Personal Codes: 11048877 , 110xxxxx\par}
+\vspace{1.2cm}
+{\itshape\color{greyc} Prof. Matteo Camilli\par}
+\vfill
+\end{titlepage}
+
+% ------------------------- TOC -------------------------
+\tableofcontents
+\newpage
+
+% ------------------------- 1. INTRODUCTION -------------------------
+\section{Introduction}
+
+\subsection{Purpose}
+The purpose of this Requirements Analysis and Specification Document (RASD) is to describe, in a precise and verifiable form, what the Real-Time Predictive Maintenance and Anomaly Detection System (hereafter, ``the System'') shall do, the context in which it is expected to operate, and the properties it shall guarantee.
+
+In industrial automation, machines such as robotic arms, milling spindles and electric motors generate continuous streams of sensor data (tool wear, torque, rotational speed, temperatures). These streams are typically ignored until a failure occurs, causing expensive unplanned downtime. The System turns those streams into information by detecting anomalies and classifying failure modes in real time, and by raising visual alerts on a monitoring dashboard. Since real factories do not prefer to reveal their internal data, comprehensive synthetic the open-source AI4I 2020  Predictive Maintenance Dataset will be used for the mentioned data. It has been verified that this dataset contains 10,000 data  points with multivariate sensor features (tool wear, torque, RPM, temperatures) and explicitly categorizes 5 specific failure modes, making it an ideal foundation for our anomaly 
+detection task.
+
+
+
+\subsection{Scope}
+The world of interest is an industrial environment in which one machine is observed through a set of sensors and supervised by human maintenance personnel(actors). The machine is not directly controlled by the System: the System is strictly monitoring software. Automated physical actuation, direct machine commands, and Remaining Useful Life (RUL) estimation are explicitly out of scope.
+
+Because access to live factory telemetry is restricted, the System uses the open-source AI4I 2020 Predictive Maintenance Dataset, which contains 10{,}000 records of multivariate sensor features and explicit labels for five failure modes. The dataset is replayed row-by-row with controlled with constant delays in order to simulate a live sensor stream.
+
+\subsubsection{Shared phenomena}
+The phenomena shared between the World (the machine and the operators) and the System are the following.
+\begin{itemize}
+  \item \textbf{World $\rightarrow$ System} (controlled by the world, observed by the System): Sensor readings (tool wear, air temperature, process temperature, rotational speed, torque) and the operators' interactions with the dashboard (acknowledging an alert, selecting the active ML model).
+  \item \textbf{System $\rightarrow$ World} (controlled by the System, observed by the world): Visual alerts on the dashboard (failure mode, timestamp), live trend visualisations, and a log of historical events.
+\end{itemize}
+
+\subsubsection{Goals}
+The System is intended to satisfy the following goals (G):
+\begin{itemize}
+  \item \textbf{G1} -- Detect deviations from the normal operating signature of the machine with high accuracy (target macro F1 $\geq 0.90$ on a held-out test set).(we can change this metrics later on because of the data set, It is not even meaningful that much considering macro F1)
+  \item \textbf{G2} -- Classify each detected anomaly into one of the five AI4I failure modes. 
+  \item \textbf{G3} -- Keep the time between a sensor reading being published and the corresponding alert being visible on the dashboard below 2 seconds.
+  \item \textbf{G4} -- Make the prediction model interchangeable at runtime without modifying the rest of the System.
+  \item \textbf{G5} -- Decouple data ingestion, ML inference and the dashboard so that a failure in one component does not crash the others.
+\end{itemize}
+
+\subsection{Definitions, Acronyms, Abbreviations}
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} Y}
+\rowcolor{navy}\hc{Term} & \hc{Definition}\\
+Anomaly & A sensor reading whose classification differs from NORMAL.\\
+Failure mode & One of the five AI4I 2020 categories: Tool Wear Failure (TWF), Heat Dissipation Failure (HDF), Power Failure (PWF), Overstrain Failure (OSF), Random Failure (RNF).\\
+Domain assumption (DA) & A property of the world the System relies on but does not control. \\
+Functional requirement (FR) & What the System shall do. Stated in the optative mood (shall, should).\\
+Non-functional requirement (NFR) & A quantified property the System shall satisfy (e.g. latency, availability).\\
+Observer pattern & Behavioural pattern realising a 1-to-N dependency between a Subject and several Observers, prescribed between the data source and the alert/dashboard side.\\
+Strategy pattern & Behavioural pattern that encapsulates a family of interchangeable algorithms, prescribed for the ML prediction models.\\
+End-to-end latency & Time between a sensor row being published and the corresponding alert being rendered on the dashboard.\\
+F1-score & Computed per class and Macro-averaged across classes.\\
+Hold-out test set & Fraction of the AI4I dataset reserved for evaluation and never seen during training.\\
+RASD & Requirements Analysis and Specification Document.\\
+RUL & Remaining Useful Life.(Out of scope).\\
+AI4I 2020 & Public predictive-maintenance dataset, UCI Machine Learning Repository, ID 601.\\
+UI & User Interface, specifically the web dashboard.\\
+\end{tabularx}
+\end{table}
+
+\subsection{Document Structure}
+Section 1 (this section) introduces the System and the document. Section 2 describes the System informally through scenarios, the domain model, the actors, the high-priority product functions and the non-functional aspects, and lists the assumptions and constraints under which the System operates. Section 3 provides additional models -- "requirements level" UML sequence diagrams and finite state machines (right now, these are being drawn in draw-io) -- that make the behaviour clearly described in Section 2. Section 4 lists the references.
+
+% ------------------------- 2. OVERALL DESCRIPTION -------------------------
+\section{Overall Description}
+
+\subsection{Scenarios}
+The following scenarios illustrate how the "System" interacts with its environment the "World". 
+
+\paragraph{Scenario S1 -- Normal operation.}
+A milling machine runs within its nominal parameters. The Maintenance Operator opens the dashboard and observes the live trends of torque, rotational speed and tool wear. Every reading is classified as NORMAL by the active model. The dashboard shows a green status badge and the most recent readings; no alerts are raised.
+
+\paragraph{Scenario S2 -- Anomaly detected: Heat Dissipation Failure.(As an Example among the other failures, do we have to consider other failures scenarios too ? Let's say yes)}
+The air temperature rises while the process temperature stays close to nominal; the difference between the two becomes smaller than the threshold characteristic of a Heat Dissipation Failure. A problematic reading is logged, classified as HDF, and a HIGH-priority alert is issued. The dashboard shows a red banner with the failure mode, the timestamp and the related values to the failure. The Operator acknowledges the alert; the banner moves to the ``acknowledged'' panel and remains there for traceability. The same detection flow applies to the other failure modes (TWF, PWF, OSF, RNF). HDF is used here as the representative case.
+
+\paragraph{Scenario S3 -- Strategy switch at runtime.}
+The System is running with the "Random-Forest model". After observing several false positives, the Maintenance Manager opens the settings panel and selects the "Decision-Tree model". The active strategy is swapped without interrupting the data stream, and the next prediction is produced by the new strategy. No restart is needed.
+
+\paragraph{Scenario S4 -- Dashboard crash, monitoring continues.}
+The dashboard becomes unresponsive because of a rendering bug. The data source continues to publish readings and the inference component continues to classify them, because their dependency does not rely on the dashboard. When the Operator restarts the dashboard, it re-subscribes and receives subsequent readings; readings missed during the outage remain visible in the historical log.
+
+\paragraph{Scenario S5 -- End of stream.}
+The data source reaches the last record of the dataset and pubkishes STREAM\_ENDED event to its subscribers. The dashboard shows a ``Stream ended'' notification. The historical log and the statistics remain available until the Operator closes the dashboard.
+
+\subsection{Domain Model}
+The domain model is a UML class diagram describing the elements of the world the System cares about and how they relate.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{figures/RASD_UML.pdf}
+\caption{Requirements-level domain model (UML class diagram).}
+\end{figure}
+
+\subsubsection{Main domain classes}
+
+
+\subsubsection{Relationships}
+
+
+\subsection{User Characteristics}
+
+\subsection{Product Functions}
+This section lists the Functional Requirements (FRs). Each is uniquely numbered, atomic, follows the optative mood, and is traced to one or more goals (G1--G5). 
+FRs follow the [condition] [subject] [action] [object] [constraint] template used in the course.
+
+\subsubsection{Data ingestion}
+\begin{itemize}
+  \item \textbf{FR-1} -- The data source shall ingest records from the AI4I 2020 dataset one at a time, in the order in which they appear in the source file. (G3)
+  \item \textbf{FR-2} -- The data source shall expose a configurable inter-arrival delay between consecutive records, in the range [100 ms, 5 s]. (G3)
+  \item \textbf{FR-3} -- When a new record is published, the data source shall notify all currently-subscribed observers. (G5)
+  \item \textbf{FR-4} -- The data source shall allow observers to subscribe and unsubscribe at any time during execution. (G5)
+  \item \textbf{FR-5} -- When the last record has been published, the data source shall publish a STREAM\_ENDED event to all currently-subscribed observers.
+\end{itemize}
+
+\subsubsection{Anomaly detection and failure classification}
+\begin{itemize}
+  \item \textbf{FR-6} -- The System shall classify each received record into one of six classes: NORMAL, TWF, HDF, PWF, OSF, RNF. (G1, G2)
+  \item \textbf{FR-7} -- The System shall delegate the prediction to the currently active strategy. (G4)
+  \item \textbf{FR-8} -- The System shall provide an operation to switch the active strategy at runtime; the switch shall take effect on the next record. (G4)
+  \item \textbf{FR-9} -- The System shall achieve a macro-averaged F1-score of at least 0.80 on the AI4I hold-out test set for the strategy selected at deployment time. (G1)
+  \item \textbf{FR-10} -- The System shall provide at least three concrete strategies in the delivered prototype: Random Forest, Decision Tree, XGBoost.
+\end{itemize}
+
+\subsubsection{Alerting}
+\begin{itemize}
+  \item \textbf{FR-11} -- The System shall raise an Alert for every classification that differs from NORMAL. (G2)
+  \item \textbf{FR-12} -- Each Alert shall contain a unique identifier, the timestamp of the offending record, the predicted failure mode, a severity level (LOW, MEDIUM, HIGH) and the offending sensor values.
+  \item \textbf{FR-13} -- The System shall keep a persistent log of every Alert it raises, accessible from the dashboard.
+\end{itemize}
+
+\subsubsection{Dashboard}
+\begin{itemize}
+  \item \textbf{FR-15} -- The dashboard shall display a real-time trend chart for every monitored sensor (tool wear, torque, rotational speed, air and process temperature). (G3)
+  \item \textbf{FR-16} -- The dashboard shall display every active Alert with its full information (FR-12) and a visual indication of severity.
+  \item \textbf{FR-17} -- The dashboard shall allow a Maintenance Operator to acknowledge an active Alert with a single action (triggers FR-14).
+  \item \textbf{FR-18} -- The dashboard shall allow a Maintenance Manager to select the active strategy from the list of registered strategies. (G4)
+  \item \textbf{FR-19} -- On receiving STREAM\_ENDED, the dashboard shall display a ``Stream ended'' notification.
+\end{itemize}
+
+\subsubsection{Goal Requirement Traceability}
+The matrix below shows that every goal is covered by at least one requirement and every requirement contributes to a goal (external completeness check).
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{5.2cm} Y}
+\rowcolor{navy}\hc{Goal} & \hc{Covering requirements}\\
+G1 -- Accurate Detection & FR-6, FR-9\\
+G2 -- Failure Classification & FR-6, FR-11\\
+G3 -- Şatency $<$ 2 s & FR-1, FR-2, FR-15, NFR-1, NFR-2\\
+G4 -- Runtime Interchangable Model & FR-7, FR-8, FR-10, FR-18, NFR-4\\
+G5 -- decoupled components & FR-3, FR-4, NFR-3, NFR-5, NFR-6\\
+\end{tabularx}
+\end{table}
+
+\subsection{Non-Functional Aspects}
+Every Non-Functional Requirement (NFR) is quantified so that conformance can be assessed by a measurable test.
+
+\subsubsection{Performance}
+\begin{itemize}
+  \item \textbf{NFR-1 (Latency)} -- The time between a published record and the corresponding alert on the dashboard shall not exceed 2 seconds, end-to-end, in 95\% of cases. (G3)
+\end{itemize}
+
+\subsubsection{Modularity and Extensibility}
+\begin{itemize}
+  \item \textbf{NFR-2 (Modularity)} -- Data ingestion, ML inference and the dashboard shall be three decoupled components; a crash or restart of one shall not crash the others. The Observer pattern is the prescribed mechanism. (G5)
+  \item \textbf{NFR-3 (Extensibility -- strategies)} -- The architecture shall allow a new prediction strategy to be added without modifying existing inference code. The Strategy pattern is the prescribed mechanism. (G4)
+  \item \textbf{NFR-4 (Extensibility -- observers)} -- The architecture shall allow a new observer  to be added without modifying the data source. (G5)
+\end{itemize}
+
+\subsubsection{Reliability and Usability}
+\begin{itemize}
+  \item \textbf{NFR-5 (Reliability of monitoring)} -- A crash or restart of the dashboard shall not interrupt the flow of records from the data source to the inference and alerting components. (G5)
+  \item \textbf{NFR-6 (Usability)} -- An operator with no ML expertise shall be able to interpret every alert: each alert shall name the failure mode.
+  \item \textbf{NFR-7 (Installability)} -- The System shall be installable on a developer laptop with following the README, using only freely-available dependencies.
+\end{itemize}
+
+\subsection{Assumptions, Dependencies and Constraints}
+\subsubsection{Domain Assumptions}
+Domain assumptions describe properties of the world the System relies on but does not control. They are stated in the indicative mood.
+\begin{itemize}
+  \item \textbf{DA-1} -- The AI4I 2020 dataset is available locally as a CSV file with the schema documented at the UCI repository, and contains 10{,}000 records.
+  \item \textbf{DA-2} -- The labels in the AI4I dataset correctly identify the failure mode of each record; the System inherits the dataset's labelling.
+  \item \textbf{DA-3} -- The host running the prototype has a display capable of rendering the dashboard at a refresh rate of at least 1 Hz.
+  \item \textbf{DA-4} -- The Maintenance Operator and the Maintenance Manager are the only human actors interacting with the dashboard during a shift.
+\end{itemize}
+
+\subsubsection{Dependencies}
+\begin{itemize}
+  \item Python $\geq$ 3.10 as the implementation runtime.
+  \item scikit-learn (Random Forest, Decision Tree) and XGBoost for the prediction strategies.
+  \item A web-dashboard framework (e.g. Streamlit) for the UI.
+  \item pandas and numpy for data manipulation.
+  \item The AI4I 2020 dataset (Creative Commons, UCI repository).
+\end{itemize}
+
+\subsubsection{Constraints}
+\begin{itemize}
+  \item \textbf{C-1} -- The implementation shall enforce the Strategy design pattern for the ML algorithms (declared in the proposal, approved by the instructor).
+  \item \textbf{C-2} -- The implementation shall enforce the Observer design pattern between the data source (Subject) and the alert manager / dashboard (Observers).
+  \item \textbf{C-3} -- Automated physical control, direct actuation on the machine, and RUL prediction are out of scope.
+  \item \textbf{C-4} -- The prototype shall run on a single developer laptop; multi-host deployment is out of scope.
+\end{itemize}
+
+% ===================== 3. ADDITIONAL MODELS =====================
+\section{Additional Models}
+
+\section{References}
+\begin{itemize}
+
+
+  \item M. Jackson. \textit{The World and the Machine}. Proc. ICSE 1995, ACM, pp. 283--292. \url{https://doi.org/10.1145/225014.225041}
+  \item B. Nuseibeh, S. Easterbrook. \textit{Requirements Engineering: a Roadmap}. Proc. ICSE 2000, ACM, pp. 35--46. \url{https://doi.org/10.1145/336512.336523}
+  \item E. Gamma, R. Helm, R. Johnson, J. Vlissides. \textit{Design Patterns: Elements of Reusable Object-Oriented Software}. Addison-Wesley, 1994.
+
+    \item UCI Machine Learning Repository. \textit{AI4I 2020 Predictive Maintenance Dataset} (ID 601). \url{https://archive.ics.uci.edu/dataset/601}
+
+  
+
+  \end{itemize}
+
+\end{document}
