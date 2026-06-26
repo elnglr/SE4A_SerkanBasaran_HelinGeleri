@@ -42,7 +42,6 @@
 \pagestyle{fancy}\fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
 \fancyhead[L]{\small\color{greyc}RASD -- Predictive Maintenance \& Anomaly Detection}
-\fancyhead[R]{\small\color{greyc}Version 1.0}
 \fancyfoot[C]{\small\color{greyc}\thepage}
 
 \setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
@@ -64,8 +63,6 @@
 \vspace{1.0cm}
 {\large\itshape\color{navy} Real-Time Predictive Maintenance and Anomaly Detection System\par}
 \vspace{2.2cm}
-{\large Version 1.0\par}
-\vspace{0.3cm}
 {\large Students: Serkan Basaran, Helin Geleri\par}
 \vspace{0.3cm}
 {\large Personal Codes: 11048877 , 110xxxxx\par}
@@ -142,16 +139,16 @@ Section 1 (this section) introduces the System and the document. Section 2 descr
 The following scenarios illustrate how the "System" interacts with its environment the "World". 
 
 \paragraph{Scenario S1 -- Normal operation.}
-A milling machine runs within its nominal parameters. The Maintenance Operator opens the dashboard and observes the live trends of torque, rotational speed and tool wear. Every reading is classified as NORMAL by the active model. The dashboard shows a green status badge and the most recent readings; no alerts are raised.
+A milling machine runs within its nominal parameters. The Maintenance Operator opens the dashboard and observes the live trends of torque, rotational speed and tool wear. Every reading is classified as NORMAL by the active model. The dashboard shows a green status badge and the most recent readings. No alerts are raised.
 
-\paragraph{Scenario S2 -- Anomaly detected: Heat Dissipation Failure.(As an Example among the other failures, do we have to consider other failures scenarios too ? Let's say yes)}
-The air temperature rises while the process temperature stays close to nominal; the difference between the two becomes smaller than the threshold characteristic of a Heat Dissipation Failure. A problematic reading is logged, classified as HDF, and a HIGH-priority alert is issued. The dashboard shows a red banner with the failure mode, the timestamp and the related values to the failure. The Operator acknowledges the alert; the banner moves to the ``acknowledged'' panel and remains there for traceability. The same detection flow applies to the other failure modes (TWF, PWF, OSF, RNF). HDF is used here as the representative case.
+\paragraph{Scenario S2 -- Anomaly detected: Heat Dissipation Failure.(As an Example among the other failures, do we have to consider other failures scenarios too ? I put general statement at the end of the paragraph)}
+The air temperature rises while the process temperature stays close to nominal, the difference between the two becomes smaller than the threshold characteristic of a Heat Dissipation Failure. A problematic reading is logged, classified as HDF, and a HIGH-priority alert is issued. The dashboard shows a red banner with the failure mode, the timestamp and the related values to the failure. The Operator acknowledges the alert,and the banner moves to the ``acknowledged'' panel and remains there for traceability. The same detection flow applies to the other failure modes (TWF, PWF, OSF, RNF). HDF is used here as the representative case.
 
 \paragraph{Scenario S3 -- Strategy switch at runtime.}
 The System is running with the "Random-Forest model". After observing several false positives, the Maintenance Manager opens the settings panel and selects the "Decision-Tree model". The active strategy is swapped without interrupting the data stream, and the next prediction is produced by the new strategy. No restart is needed.
 
 \paragraph{Scenario S4 -- Dashboard crash, monitoring continues.}
-The dashboard becomes unresponsive because of a rendering bug. The data source continues to publish readings and the inference component continues to classify them, because their dependency does not rely on the dashboard. When the Operator restarts the dashboard, it re-subscribes and receives subsequent readings; readings missed during the outage remain visible in the historical log.
+The dashboard becomes unresponsive because of a rendering bug. The data source continues to publish readings and the inference component continues to classify them, because their dependency does not rely on the dashboard. When the Operator restarts the dashboard, it re-subscribes and receives subsequent readings,and readings missed during the outage remain visible in the historical log.
 
 \paragraph{Scenario S5 -- End of stream.}
 The data source reaches the last record of the dataset and pubkishes STREAM\_ENDED event to its subscribers. The dashboard shows a ``Stream ended'' notification. The historical log and the statistics remain available until the Operator closes the dashboard.
@@ -160,17 +157,63 @@ The data source reaches the last record of the dataset and pubkishes STREAM\_END
 The domain model is a UML class diagram describing the elements of the world the System cares about and how they relate.
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.92\textwidth]{figures/RASD_UML.pdf}
+\includegraphics[width=0.95\textwidth]{figures/RASD_UML.pdf}
 \caption{Requirements-level domain model (UML class diagram).}
 \end{figure}
 
+
+
+
+
+
+
 \subsubsection{Main domain classes}
-
-
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} p{3.6cm} Y}
+\rowcolor{navy}\hc{Class} & \hc{Key attributes} & \hc{Description}\\
+Machine & id, status : MachineStatus & An industrial machine being monitored.\\
+Sensor & id, type, unit & A physical sensor mounted on the Machine,and it produces Readings.\\
+Reading & timestamp, value & A single sample produced by a Sensor at an instant.\\
+SensorBundle & machineId, timestamp & An atomic group of Readings (one per sensor) corresponding to one AI4I row.\\
+FailureMode \textit{\guillemotleft enum\guillemotright} & NORMAL, TWF, HDF, PWF, OSF, RNF & Categorical label produced by the System for each SensorBundle.\\
+MachineStatus \textit{\guillemotleft enum\guillemotright} & NOMINAL, ANOMALOUS, OFFLINE & Categorical operating status of a Machine.\\
+Severity \textit{\guillemotleft enum\guillemotright} & LOW, MEDIUM, HIGH & Categorical urgency level showing by an Alert.\\
+Alert & id, timestamp, severity, acknowledged, ackUser & A notification raised when a SensorBundle is classified as anomalous.\\
+MaintenanceOperator \textit{\guillemotleft actor\guillemotright} & id, name & Human actor who watches the dashboard and acknowledges alerts.\\
+MaintenanceManager \textit{\guillemotleft actor\guillemotright} & id, name & Human actor who reviews history and selects the active ML model.\\
+PredictiveMaintenance\-System & Operations only & The software, treated as a black box at requirements level.\\
+\end{tabularx}
+\end{table}
+ 
 \subsubsection{Relationships}
-
-
+\begin{itemize}
+  \item Machine 1 -- 1..* Sensor (composition): a Machine is composed of one or more Sensors.
+  \item Sensor 1 -- 0..* Reading (composition): a Sensor produces zero or more Readings.
+  \item SensorBundle 1 -- 1..* Reading (aggregation): a bundle groups the readings produced at an instant.
+  \item SensorBundle 0..* -- 1 FailureMode (association ``classifiedAs''): each bundle has exactly one failure mode after classification.
+  \item PredictiveMaintenanceSystem 1 -- 0..* Alert (composition): the System owns the Alerts it raises.
+  \item Alert 1..* -- 1..* MaintenanceOperator (association ``notifies''): each alert is shown to the connected operators.
+  \item MaintenanceManager 0..* -- 1 System (association ``configures''): a manager can change the active strategy at runtime.
+  \item PredictiveMaintenanceSystem \guillemotleft observe\guillemotright{} Machine and SensorBundle: the System observes them without controlling them (the World-and-Machine view).
+  \item Machine \guillemotleft use\guillemotright{} MachineStatus and Alert \guillemotleft use\guillemotright{} Severity: each class uses the corresponding enumeration as the type of one of its attributes.
+\end{itemize}
+ 
 \subsection{User Characteristics}
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{2.2cm} Y}
+\rowcolor{navy}\hc{Actor} & \hc{Type} & \hc{Characteristics}\\
+Maintenance Operator & Primary & Watches the live dashboard during a shift; acknowledges alerts; takes manual maintenance action on the physical machine (outside the System). Not assumed to have ML expertise.\\
+Maintenance Manager & Secondary & Reviews historical alerts; selects the active ML strategy; assesses accuracy and false-positive rate over time.\\
+
+\end{tabularx}
+\end{table}
+Because the Operator is not assumed to have machine-learning expertise, the dashboard presents results in domain terms (failure modes) rather than more metric terms (probabilities, weights).
+
+
+
+
+
+
 
 \subsection{Product Functions}
 This section lists the Functional Requirements (FRs). Each is uniquely numbered, atomic, follows the optative mood, and is traced to one or more goals (G1--G5). 
@@ -189,7 +232,7 @@ FRs follow the [condition] [subject] [action] [object] [constraint] template use
 \begin{itemize}
   \item \textbf{FR-6} -- The System shall classify each received record into one of six classes: NORMAL, TWF, HDF, PWF, OSF, RNF. (G1, G2)
   \item \textbf{FR-7} -- The System shall delegate the prediction to the currently active strategy. (G4)
-  \item \textbf{FR-8} -- The System shall provide an operation to switch the active strategy at runtime; the switch shall take effect on the next record. (G4)
+  \item \textbf{FR-8} -- The System shall provide an operation to switch the active strategy at runtime. The switch shall take effect on the next record. (G4)
   \item \textbf{FR-9} -- The System shall achieve a macro-averaged F1-score of at least 0.80 on the AI4I hold-out test set for the strategy selected at deployment time. (G1)
   \item \textbf{FR-10} -- The System shall provide at least three concrete strategies in the delivered prototype: Random Forest, Decision Tree, XGBoost.
 \end{itemize}
@@ -211,7 +254,7 @@ FRs follow the [condition] [subject] [action] [object] [constraint] template use
 \end{itemize}
 
 \subsubsection{Goal Requirement Traceability}
-The matrix below shows that every goal is covered by at least one requirement and every requirement contributes to a goal (external completeness check).
+The Table below shows that every goal is covered by at least one requirement and every requirement contributes to a goal.
 \begin{table}[H]\small
 \begin{tabularx}{\textwidth}{>{\bfseries}p{5.2cm} Y}
 \rowcolor{navy}\hc{Goal} & \hc{Covering requirements}\\
@@ -233,7 +276,7 @@ Every Non-Functional Requirement (NFR) is quantified so that conformance can be 
 
 \subsubsection{Modularity and Extensibility}
 \begin{itemize}
-  \item \textbf{NFR-2 (Modularity)} -- Data ingestion, ML inference and the dashboard shall be three decoupled components; a crash or restart of one shall not crash the others. The Observer pattern is the prescribed mechanism. (G5)
+  \item \textbf{NFR-2 (Modularity)} -- Data ingestion, ML inference and the dashboard shall be three decoupled components. A crash or restart of one shall not crash the others. The Observer pattern is the prescribed mechanism. (G5)
   \item \textbf{NFR-3 (Extensibility -- strategies)} -- The architecture shall allow a new prediction strategy to be added without modifying existing inference code. The Strategy pattern is the prescribed mechanism. (G4)
   \item \textbf{NFR-4 (Extensibility -- observers)} -- The architecture shall allow a new observer  to be added without modifying the data source. (G5)
 \end{itemize}
@@ -250,7 +293,7 @@ Every Non-Functional Requirement (NFR) is quantified so that conformance can be 
 Domain assumptions describe properties of the world the System relies on but does not control. They are stated in the indicative mood.
 \begin{itemize}
   \item \textbf{DA-1} -- The AI4I 2020 dataset is available locally as a CSV file with the schema documented at the UCI repository, and contains 10{,}000 records.
-  \item \textbf{DA-2} -- The labels in the AI4I dataset correctly identify the failure mode of each record; the System inherits the dataset's labelling.
+  \item \textbf{DA-2} -- The labels in the AI4I dataset correctly identify the failure mode of each record.
   \item \textbf{DA-3} -- The host running the prototype has a display capable of rendering the dashboard at a refresh rate of at least 1 Hz.
   \item \textbf{DA-4} -- The Maintenance Operator and the Maintenance Manager are the only human actors interacting with the dashboard during a shift.
 \end{itemize}
@@ -261,15 +304,15 @@ Domain assumptions describe properties of the world the System relies on but doe
   \item scikit-learn (Random Forest, Decision Tree) and XGBoost for the prediction strategies.
   \item A web-dashboard framework (e.g. Streamlit) for the UI.
   \item pandas and numpy for data manipulation.
-  \item The AI4I 2020 dataset (Creative Commons, UCI repository).
+  \item The AI4I 2020 dataset (UCI repository).
 \end{itemize}
 
 \subsubsection{Constraints}
 \begin{itemize}
-  \item \textbf{C-1} -- The implementation shall enforce the Strategy design pattern for the ML algorithms (declared in the proposal, approved by the instructor).
+  \item \textbf{C-1} -- The implementation shall enforce the Strategy design pattern for the ML algorithms.
   \item \textbf{C-2} -- The implementation shall enforce the Observer design pattern between the data source (Subject) and the alert manager / dashboard (Observers).
   \item \textbf{C-3} -- Automated physical control, direct actuation on the machine, and RUL prediction are out of scope.
-  \item \textbf{C-4} -- The prototype shall run on a single developer laptop; multi-host deployment is out of scope.
+  \item \textbf{C-4} -- The prototype shall run on a single developer laptop,and multi-host is out of scope.
 \end{itemize}
 
 % ===================== 3. ADDITIONAL MODELS =====================
