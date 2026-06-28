@@ -19,26 +19,24 @@
 \usepackage{fancyhdr}
 \usepackage[hidelinks]{hyperref}
 
-% ---- colours ----
 \definecolor{navy}{HTML}{2f75b6}
 \definecolor{navy2}{HTML}{2f75b6}
 \definecolor{greyc}{gray}
 
-% ---- headings ----
+%  headings 
 \titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
 \titleformat{\subsection}{\large\bfseries\color{navy2}}{\thesubsection}{0.6em}{}
 \titleformat{\subsubsection}{\normalsize\bfseries\color{black!75}}{\thesubsubsection}{0.6em}{}
 
-% ---- captions ----
 \captionsetup{font=small,labelfont={it,color=greyc},textfont={it,color=greyc}}
 
-% ---- tables ----
+%  tables 
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcommand{\hc}[1]{\textcolor{white}{\textbf{#1}}}     % header cell
 \renewcommand{\arraystretch}{1.25}
 \setlength{\tabcolsep}{6pt}
 
-% ---- header / footer ----
+%  header
 \pagestyle{fancy}\fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
 \fancyhead[L]{\small\color{greyc}RASD -- Predictive Maintenance \& Anomaly Detection}
@@ -49,7 +47,7 @@
 
 \begin{document}
 
-% ===================== TITLE PAGE =====================
+
 \begin{titlepage}
 \thispagestyle{empty}
 \centering
@@ -65,17 +63,18 @@
 \vspace{2.2cm}
 {\large Students: Serkan Basaran, Helin Geleri\par}
 \vspace{0.3cm}
-{\large Personal Codes: 11048877 , 110xxxxx\par}
+{\large Personal Codes: 11048877 , 11045869\par}
 \vspace{1.2cm}
 {\itshape\color{greyc} Prof. Matteo Camilli\par}
 \vfill
 \end{titlepage}
 
-% ------------------------- TOC -------------------------
+
 \tableofcontents
 \newpage
 
-% ------------------------- 1. INTRODUCTION -------------------------
+
+
 \section{Introduction}
 
 \subsection{Purpose}
@@ -132,7 +131,14 @@ UI & User Interface, specifically the web dashboard.\\
 \subsection{Document Structure}
 Section 1 (this section) introduces the System and the document. Section 2 describes the System informally through scenarios, the domain model, the actors, the high-priority product functions and the non-functional aspects, and lists the assumptions and constraints under which the System operates. Section 3 provides additional models -- "requirements level" UML sequence diagrams and finite state machines (right now, these are being drawn in draw-io) -- that make the behaviour clearly described in Section 2. Section 4 lists the references.
 
-% ------------------------- 2. OVERALL DESCRIPTION -------------------------
+
+
+
+
+
+
+
+
 \section{Overall Description}
 
 \subsection{Scenarios}
@@ -157,9 +163,13 @@ The data source reaches the last record of the dataset and pubkishes STREAM\_END
 The domain model is a UML class diagram describing the elements of the world the System cares about and how they relate.
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.95\textwidth]{figures/RASD_UML.pdf}
+\includegraphics[width=0.95\textwidth]{figures/RASD_diagrams-Domain Model.drawio.pdf}
 \caption{Requirements-level domain model (UML class diagram).}
 \end{figure}
+
+
+
+
 
 
 
@@ -208,6 +218,12 @@ Maintenance Manager & Secondary & Reviews historical alerts; selects the active 
 \end{tabularx}
 \end{table}
 Because the Operator is not assumed to have machine-learning expertise, the dashboard presents results in domain terms (failure modes) rather than more metric terms (probabilities, weights).
+
+
+
+
+
+
 
 
 
@@ -315,8 +331,49 @@ Domain assumptions describe properties of the world the System relies on but doe
   \item \textbf{C-4} -- The prototype shall run on a single developer laptop,and multi-host is out of scope.
 \end{itemize}
 
-% ===================== 3. ADDITIONAL MODELS =====================
+
+
+
+
+
+
+
+%  3. ADDITIONAL MODELS 
 \section{Additional Models}
+
+\subsection{Requirements-Level Sequence Diagrams}
+These diagrams describe the externally-visible interaction between the System and its Actors.
+
+\subsubsection{Scenario S2 -- Detect-and-Notify}
+\begin{figure}[H]\centering
+\includegraphics[width=0.80\textwidth]{figures/RASD_diagrams-Sequence S2 - Detect-and-Notify.drawio.pdf}
+\caption{Requirements-level sequence diagram for Scenario S2.}
+\end{figure}
+Message order: (1) the sensor stream publishes a SensorBundle; (2) the System classifies it as HDF; (3) the System raises an Alert with severity HIGH; (4) the System displays the Alert to the Operator; (5) the Operator acknowledges it; (6) the System replies with a confirmation. The whole interaction repeats while the stream has not ended (loop guard).
+
+
+
+\subsubsection{Scenario S3 -- Strategy switch}
+\begin{figure}[H]\centering
+\includegraphics[width=0.80\textwidth]{figures/RASD_diagrams-Sequence S3 - Strategy switch.drawio.pdf}
+\caption{Requirements-level sequence diagram for Scenario S3.}
+\end{figure}
+Message order: the Manager requests the list of available strategies; the System replies; the Manager selects the Decision-Tree strategy; the System confirms the change; the next bundle published by the stream is then classified by the new strategy, with no interruption to ingestion.
+
+
+
+\subsection{Finite State Machines}
+FSM is a tuple $\langle S, I, \delta \rangle$ where $S$ is the finite set of states, $I$ the finite set of inputs and $\delta : S \times I \rightarrow S$ the transition function.
+
+
+
+
+
+
+
+
+
+
 
 \section{References}
 \begin{itemize}
