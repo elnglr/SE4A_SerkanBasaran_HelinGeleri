@@ -349,7 +349,7 @@ These diagrams describe the externally-visible interaction between the System an
 \includegraphics[width=0.80\textwidth]{figures/RASD_diagrams-Sequence S2 - Detect-and-Notify.drawio.pdf}
 \caption{Requirements-level sequence diagram for Scenario S2.}
 \end{figure}
-Message order: (1) the sensor stream publishes a SensorBundle; (2) the System classifies it as HDF; (3) the System raises an Alert with severity HIGH; (4) the System displays the Alert to the Operator; (5) the Operator acknowledges it; (6) the System replies with a confirmation. The whole interaction repeats while the stream has not ended (loop guard).
+Message order: (1) the sensor stream publishes a SensorBundle; (2) the System classifies it as HDF; (3) the System raises an Alert with severity HIGH; (4) the System displays the Alert to the Operator; (5) the Operator acknowledges it; (6) the System replies with a confirmation. The whole interaction repeats while the stream has not ended.
 
 
 
@@ -358,7 +358,7 @@ Message order: (1) the sensor stream publishes a SensorBundle; (2) the System cl
 \includegraphics[width=0.80\textwidth]{figures/RASD_diagrams-Sequence S3 - Strategy switch.drawio.pdf}
 \caption{Requirements-level sequence diagram for Scenario S3.}
 \end{figure}
-Message order: the Manager requests the list of available strategies; the System replies; the Manager selects the Decision-Tree strategy; the System confirms the change; the next bundle published by the stream is then classified by the new strategy, with no interruption to ingestion.
+Message order: (1) the Manager requests the list of available strategies; (2) the System replies; (3) the Manager selects the Decision-Tree strategy; (4) the System confirms the change; (5) the next bundle published by the stream is then classified by the new strategy, with no interruption to ingestion.
 
 
 
@@ -366,6 +366,12 @@ Message order: the Manager requests the list of available strategies; the System
 FSM is a tuple $\langle S, I, \delta \rangle$ where $S$ is the finite set of states, $I$ the finite set of inputs and $\delta : S \times I \rightarrow S$ the transition function.
 
 
+\subsubsection{FSM-1 -- Stream lifecycle}
+\begin{figure}[H]\centering
+\includegraphics[width=0.80\textwidth]{figures/RASD_FSM_Stream lifecycle.drawio.pdf}
+\caption{FSM of the data-stream lifecycle.}
+\end{figure}
+$S = \{$ STOPPED (initial), STREAMING, PAUSED, ENDED (final) $\}$; $I = \{$ start, pause, resume, stop, last\_record\_published $\}$. The stream starts in STOPPED. \texttt{start} moves it to STREAMING, from which it can be paused/resumed, stopped, or driven to the final ENDED state when the last record is published.
 
 
 
