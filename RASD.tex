@@ -86,25 +86,25 @@ detection task.
 
 
 \subsection{Scope}
-The world of interest is an industrial environment in which one machine is observed through a set of sensors and supervised by human maintenance personnel(actors). The machine is not directly controlled by the System: the System is strictly monitoring software. Automated physical actuation, direct machine commands, and Remaining Useful Life (RUL) estimation are explicitly out of scope.
+The world of interest is an industrial environment in which one machine is observed through a set of sensors and supervised by human maintenance personnel (actors). The machine is not directly controlled by the system: the system is strictly monitoring software. Some estimations were kept out of scope such as Remaining Useful Life (RUL), direct machine commands, and physical automated actuation. 
 
-Because access to live factory telemetry is restricted, the System uses the open-source AI4I 2020 Predictive Maintenance Dataset, which contains 10{,}000 records of multivariate sensor features and explicit labels for five failure modes. The dataset is replayed row-by-row with controlled with constant delays in order to simulate a live sensor stream.
+Because access to live factory telemetry is restricted, the system uses the open-source AI4I 2020 Predictive Maintenance Dataset, which contains 10{,}000 records of multivariate sensor features and explicit labels for five failure modes. The data set is replayed row-by-row and controlled with constant delays to simulate a live sensor stream.
 
 \subsubsection{Shared phenomena}
-The phenomena shared between the World (the machine and the operators) and the System are the following.
+The phenomena shared between the World (the machine and the operators) and the System are the following:
 \begin{itemize}
   \item \textbf{World $\rightarrow$ System} (controlled by the world, observed by the System): Sensor readings (tool wear, air temperature, process temperature, rotational speed, torque) and the operators' interactions with the dashboard (acknowledging an alert, selecting the active ML model).
-  \item \textbf{System $\rightarrow$ World} (controlled by the System, observed by the world): Visual alerts on the dashboard (failure mode, timestamp), live trend visualisations, and a log of historical events.
+  \item \textbf{System $\rightarrow$ World} (controlled by the System, observed by the world): Visual alerts on the dashboard (failure mode, timestamp), live trend visualizations and a log of historical events.
 \end{itemize}
 
 \subsubsection{Goals}
 The System is intended to satisfy the following goals (G):
 \begin{itemize}
-  \item \textbf{G1} -- Detect deviations from the normal operating signature of the machine with high accuracy (target macro F1 $\geq 0.90$ on a held-out test set).(we can change this metrics later on because of the data set, It is not even meaningful that much considering macro F1)
-  \item \textbf{G2} -- Classify each detected anomaly into one of the five AI4I failure modes. 
-  \item \textbf{G3} -- Keep the time between a sensor reading being published and the corresponding alert being visible on the dashboard below 2 seconds.
-  \item \textbf{G4} -- Make the prediction model interchangeable at runtime without modifying the rest of the System.
-  \item \textbf{G5} -- Decouple data ingestion, ML inference and the dashboard so that a failure in one component does not crash the others.
+  \item \textbf{G1} : Detect deviations from the normal operating signature of the machine with high accuracy (target macro F1 $\geq 0.90$ on a held-out test set).(we can change this metrics later because of the data set, It is not even meaningful considering macro F1)
+  \item \textbf{G2} : Classify each detected anomaly into one of the five AI4I's failure modes. 
+  \item \textbf{G3} : Keep the time between a sensor reading being published and the corresponding alert being visible on the dashboard below 2 seconds.
+  \item \textbf{G4} : Make the prediction model interchangeable at runtime without modifying the rest of the System.
+  \item \textbf{G5} : Decouple data ingestion, ML inference and the dashboard so that a failure in one component does not crash the others.
 \end{itemize}
 
 \subsection{Definitions, Acronyms, Abbreviations}
@@ -113,51 +113,44 @@ The System is intended to satisfy the following goals (G):
 \rowcolor{navy}\hc{Term} & \hc{Definition}\\
 Anomaly & A sensor reading whose classification differs from NORMAL.\\
 Failure mode & One of the five AI4I 2020 categories: Tool Wear Failure (TWF), Heat Dissipation Failure (HDF), Power Failure (PWF), Overstrain Failure (OSF), Random Failure (RNF).\\
-Domain assumption (DA) & A property of the world the System relies on but does not control. \\
+Domain assumption (DA) & A property of the world the System relies on but is not controlled. \\
 Functional requirement (FR) & What the System shall do. Stated in the optative mood (shall, should).\\
-Non-functional requirement (NFR) & A quantified property the System shall satisfy (e.g. latency, availability).\\
-Observer pattern & Behavioural pattern realising a 1-to-N dependency between a Subject and several Observers, prescribed between the data source and the alert/dashboard side.\\
-Strategy pattern & Behavioural pattern that encapsulates a family of interchangeable algorithms, prescribed for the ML prediction models.\\
+Non-functional requirement (NFR) & A quantified property the System shall satisfy (latency, availability etc.).\\
+Observer pattern & Behavioral pattern realizing a 1-to-N dependency between a Subject and several Observers, prescribed between the data source and the alert/dashboard side.\\
+Strategy pattern & Behavioral pattern that encapsulates a family of interchangeable algorithms, prescribed for the ML prediction models.\\
 End-to-end latency & Time between a sensor row being published and the corresponding alert being rendered on the dashboard.\\
-F1-score & Computed per class and Macro-averaged across classes.\\
+F1-score & Harmonic mean of precision and recall per class with metrics of macro-averaged classes.\\
 Hold-out test set & Fraction of the AI4I dataset reserved for evaluation and never seen during training.\\
 RASD & Requirements Analysis and Specification Document.\\
-RUL & Remaining Useful Life.(Out of scope).\\
+RUL & Remaining Useful Life. (Out of scope).\\
 AI4I 2020 & Public predictive-maintenance dataset, UCI Machine Learning Repository, ID 601.\\
 UI & User Interface, specifically the web dashboard.\\
 \end{tabularx}
 \end{table}
 
 \subsection{Document Structure}
-Section 1 (this section) introduces the System and the document. Section 2 describes the System informally through scenarios, the domain model, the actors, the high-priority product functions and the non-functional aspects, and lists the assumptions and constraints under which the System operates. Section 3 provides additional models -- "requirements level" UML sequence diagrams and finite state machines (right now, these are being drawn in draw-io) -- that make the behaviour clearly described in Section 2. Section 4 lists the references.
-
-
-
-
-
-
+Section 1 (this section) introduces the System and the document. Section 2 describes the System informally through scenarios, the domain model, the actors, the high-priority product functions and the non-functional aspects, and lists the assumptions and constraints under which the System operates. Section 3 provides additional models, "requirements level" UML sequence diagrams and finite state machines that make the behavior clearly described in Section 2. Section 4 lists the references.
 
 
 
 \section{Overall Description}
 
 \subsection{Scenarios}
-The following scenarios illustrate how the "System" interacts with its environment the "World". 
+The following scenarios illustrate how the "System" interacts with the "World" environment. 
 
-\paragraph{Scenario S1 -- Normal operation.}
-A milling machine runs within its nominal parameters. The Maintenance Operator opens the dashboard and observes the live trends of torque, rotational speed and tool wear. Every reading is classified as NORMAL by the active model. The dashboard shows a green status badge and the most recent readings. No alerts are raised.
+\paragraph{Scenario S1: Normal operation.}
+A milling operation runs within its nominal parameters. The Maintenance Operator opens the dashboard and observes the live trends of torque, rotational speed and tool wear. Every reading is classified as NORMAL by the active model. The dashboard shows a green status badge and the most recent readings. No alerts are raised.
+\paragraph{Scenario S2: Anomaly detected: Heat Dissipation Failure. (HDF is used as a representative case as the flow does not vary by the type of failure)}
+The air temperature rises while the process temperature stays close to nominal when the difference between the two becomes smaller than the threshold characteristic of a Heat Dissipation Failure. A problematic reading is logged, classified as HDF, and a HIGH-priority alert is issued. The dashboard shows a red banner with the failure mode along the timestamp and the related values to the failure. The Operator acknowledges the alert,and the banner moves to the ``acknowledged'' panel and remains there for traceability. The same detection flow applies to the other failure modes (TWF, PWF, OSF, RNF).
 
-\paragraph{Scenario S2 -- Anomaly detected: Heat Dissipation Failure.(As an Example among the other failures, do we have to consider other failures scenarios too ? I put general statement at the end of the paragraph)}
-The air temperature rises while the process temperature stays close to nominal, the difference between the two becomes smaller than the threshold characteristic of a Heat Dissipation Failure. A problematic reading is logged, classified as HDF, and a HIGH-priority alert is issued. The dashboard shows a red banner with the failure mode, the timestamp and the related values to the failure. The Operator acknowledges the alert,and the banner moves to the ``acknowledged'' panel and remains there for traceability. The same detection flow applies to the other failure modes (TWF, PWF, OSF, RNF). HDF is used here as the representative case.
-
-\paragraph{Scenario S3 -- Strategy switch at runtime.}
+\paragraph{Scenario S3 : Strategy switch at runtime.}
 The System is running with the "Random-Forest model". After observing several false positives, the Maintenance Manager opens the settings panel and selects the "Decision-Tree model". The active strategy is swapped without interrupting the data stream, and the next prediction is produced by the new strategy. No restart is needed.
 
-\paragraph{Scenario S4 -- Dashboard crash, monitoring continues.}
-The dashboard becomes unresponsive because of a rendering bug. The data source continues to publish readings and the inference component continues to classify them, because their dependency does not rely on the dashboard. When the Operator restarts the dashboard, it re-subscribes and receives subsequent readings,and readings missed during the outage remain visible in the historical log.
+\paragraph{Scenario S4 : Dashboard crash, monitoring continues.}
+The dashboard becomes unresponsive due to a rendering bug. The data source continues to publish readings and the inference component continues to classify them, because their dependency does not rely on the dashboard. When the Operator restarts the dashboard, it re-subscribes and receives subsequent readings,and readings missed during the outage remain visible in the historical log.
 
-\paragraph{Scenario S5 -- End of stream.}
-The data source reaches the last record of the dataset and pubkishes STREAM\_ENDED event to its subscribers. The dashboard shows a ``Stream ended'' notification. The historical log and the statistics remain available until the Operator closes the dashboard.
+\paragraph{Scenario S5 : End of stream.}
+The data source reaches the last record of the dataset and publishes STREAM\_ENDED event to its subscribers. The dashboard shows a ``Stream ended'' notification. The historical log and the statistics remain available until the Operator closes the dashboard.
 
 \subsection{Domain Model}
 The domain model is a UML class diagram describing the elements of the world the System cares about and how they relate.
@@ -212,7 +205,7 @@ PredictiveMaintenance\-System & Operations only & The software, treated as a bla
 \begin{table}[H]\small
 \begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{2.2cm} Y}
 \rowcolor{navy}\hc{Actor} & \hc{Type} & \hc{Characteristics}\\
-Maintenance Operator & Primary & Watches the live dashboard during a shift; acknowledges alerts; takes manual maintenance action on the physical machine (outside the System). Not assumed to have ML expertise.\\
+Maintenance Operator & Primary & Watches the live dashboard during a shift; notify alerts; takes manual maintenance action on the physical machine (outside the System). Not assumed to have ML expertise.\\
 Maintenance Manager & Secondary & Reviews historical alerts; selects the active ML strategy; assesses accuracy and false-positive rate over time.\\
 
 \end{tabularx}
@@ -276,7 +269,7 @@ The Table below shows that every goal is covered by at least one requirement and
 \rowcolor{navy}\hc{Goal} & \hc{Covering requirements}\\
 G1 -- Accurate Detection & FR-6, FR-9\\
 G2 -- Failure Classification & FR-6, FR-11\\
-G3 -- Şatency $<$ 2 s & FR-1, FR-2, FR-15, NFR-1, NFR-2\\
+G3 -- Latency $<$ 2 s & FR-1, FR-2, FR-15, NFR-1, NFR-2\\
 G4 -- Runtime Interchangable Model & FR-7, FR-8, FR-10, FR-18, NFR-4\\
 G5 -- decoupled components & FR-3, FR-4, NFR-3, NFR-5, NFR-6\\
 \end{tabularx}
