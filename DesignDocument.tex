@@ -1,0 +1,137 @@
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{navy}{HTML}{2f75b6}
+\definecolor{navy2}{HTML}{2f75b6}
+\definecolor{greyc}{gray}
+%  headings 
+
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy2}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{black!75}}{\thesubsubsection}{0.6em}{}
+
+\captionsetup{font=small,labelfont={it,color=greyc},textfont={it,color=greyc}}
+
+%  tables 
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\hc}[1]{\textcolor{white}{\textbf{#1}}}     % header cell
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{6pt}
+
+%  header
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\color{greyc}RASD -- Predictive Maintenance \& Anomaly Detection}
+\fancyfoot[C]{\small\color{greyc}\thepage}
+
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\hyphenpenalty=2000
+
+\begin{document}
+
+
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{2.5cm}
+{\Large\bfseries\color{navy} Software Engineering for Automation -- 2025 / 2026\par}
+\vspace{0.4cm}
+\vspace{2.2cm}
+{\Huge\bfseries Design Document\par}
+\vspace{0.5cm}
+{\Large\color{greyc} (DD)\par}
+\vspace{1.0cm}
+{\large\itshape\color{navy} Real-Time Predictive Maintenance and Anomaly Detection System\par}
+\vspace{2.2cm}
+{\large Students: Serkan Basaran, Helin Geleri\par}
+\vspace{0.3cm}
+{\large Personal Codes: 11048877 , 11045869\par}
+\vspace{1.2cm}
+{\itshape\color{greyc} Prof. Matteo Camilli\par}
+\vfill
+\end{titlepage}
+
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+\subsection{Purpose}
+This Design Document (DD) describes the software architecture of the Real-Time Predictive Maintenance and Anomaly Detection System, which we will refer to as the System. Where the RASD fixed what the System must do, this document explains how the System is built. 
+The components it is divided into: the interfaces through which they cooperate, the classes that realise each component, and the architectural patterns we adopted together with the reasons for each choices.
+
+Design is the activitiy that bridges requirements and implementation: it takes the system requirements as input and decomposes the system into modules, defining both the relationships and the interactions among them. We treat the architecture as the set of modules and related relationships.
+
+
+
+\subsection{Definitions, Acronyms, Abbreviations}
+
+
+
+\subsection{Revision History}
+
+
+
+\subsection{Document Structure}
+
+
+
+
+\section{Architectural Design}
+
+
+
+
+\subsection{Component View}
+
+
+
+
+\subsection{Class View}
+
+
+
+\subsection{Runtime View}
+
+
+
+\subsection{Selected Architectural Styles and Patterns}
+
+
+
+
+\section{User Interface Design}
+
+
+
+
+\section{Requirements Traceability}
+
+
+
+\section{Implementation, Integration and Test Plan}
+
+
+
+\section{References}
+
+
+
+\end{document}
