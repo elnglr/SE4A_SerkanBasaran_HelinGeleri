@@ -99,7 +99,7 @@ The phenomena shared between the World (the machine and the operators) and the S
 \subsubsection{Goals}
 The System is intended to satisfy the following goals (G):
 \begin{itemize}
-  \item \textbf{G1} : Detect deviations from the normal operating signature of the machine with high accuracy (target macro F1 $\geq 0.90$ on a held-out test set).(we can change this metrics later because of the data set, It is not even meaningful considering macro F1)
+  \item \textbf{G1} : Detect deviations from the normal operating signature of the machine with high recall (target recall $\geq 0.90$ on a held-out test set).
   \item \textbf{G2} : Classify each detected anomaly into one of the five AI4I's failure modes. 
   \item \textbf{G3} : Keep the time between a sensor reading being published and the corresponding alert being visible on the dashboard below 2 seconds.
   \item \textbf{G4} : Make the prediction model interchangeable at runtime without modifying the rest of the System.
@@ -118,7 +118,7 @@ Non-functional requirement (NFR) & A quantified property the System shall satisf
 Observer pattern & Behavioral pattern realizing a 1-to-N dependency between a Subject and several Observers, prescribed between the data source and the alert/dashboard side.\\
 Strategy pattern & Behavioral pattern that encapsulates a family of interchangeable algorithms, prescribed for the ML prediction models.\\
 End-to-end latency & Time between a sensor row being published and the corresponding alert being rendered on the dashboard.\\
-F1-score & Harmonic mean of precision and recall per class with metrics of macro-averaged classes.\\
+Recall & Proportion of the actual fails identified by the System.\\
 Hold-out test set & Fraction of the AI4I dataset reserved for evaluation and never seen during training.\\
 RASD & Requirements Analysis and Specification Document.\\
 RUL & Remaining Useful Life. (Out of scope).\\
@@ -143,7 +143,7 @@ A milling operation runs within its nominal parameters. The Maintenance Operator
 The air temperature rises while the process temperature stays close to nominal when the difference between the two becomes smaller than the threshold characteristic of a Heat Dissipation Failure. A problematic reading is logged, classified as HDF, and a HIGH-priority alert is issued. The dashboard shows a red banner with the failure mode along the timestamp and the related values to the failure. The Operator acknowledges the alert,and the banner moves to the ``acknowledged'' panel and remains there for traceability. The same detection flow applies to the other failure modes (TWF, PWF, OSF, RNF).
 
 \paragraph{Scenario S3 : Strategy switch at runtime.}
-The System is running with the "Random-Forest model". After observing several false positives, the Maintenance Manager opens the settings panel and selects the "Decision-Tree model". The active strategy is swapped without interrupting the data stream, and the next prediction is produced by the new strategy. No restart is needed.
+The System is running with the "Random-Forest model". After observing several false positives, the Maintenance Manager opens the settings panel and selects the "Decision-Tree model". The active strategy is swapped without interrupting the data stream and the new strategy produces the next prediction. No restart is needed.
 
 \paragraph{Scenario S4 : Dashboard crash, monitoring continues.}
 The dashboard becomes unresponsive due to a rendering bug. The data source continues to publish readings and the inference component continues to classify them, because their dependency does not rely on the dashboard. When the Operator restarts the dashboard, it re-subscribes and receives subsequent readings,and readings missed during the outage remain visible in the historical log.
@@ -155,7 +155,7 @@ The data source reaches the last record of the dataset and publishes STREAM\_END
 The domain model is a UML class diagram describing the elements of the world the System cares about and how they relate.
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.95\textwidth]{figures/RASD_diagrams-Domain Model.drawio.pdf}
+\includegraphics[width=0.95\textwidth]{figures/RASD_diagrams-Domain Model.drawio-2.pdf}
 \caption{Requirements-level domain model (UML class diagram).}
 \end{figure}
 
@@ -183,7 +183,7 @@ Severity \textit{\guillemotleft enum\guillemotright} & LOW, MEDIUM, HIGH & Categ
 Alert & id, timestamp, severity, acknowledged, ackUser & A notification raised when a SensorBundle is classified as anomalous.\\
 MaintenanceOperator \textit{\guillemotleft actor\guillemotright} & id, name & Human actor who watches the dashboard and acknowledges alerts.\\
 MaintenanceManager \textit{\guillemotleft actor\guillemotright} & id, name & Human actor who reviews history and selects the active ML model.\\
-PredictiveMaintenance\-System & Operations only & The software, treated as a black box at requirements level.\\
+Predictive\ Maintenance\-System & Operations only & The software, treated as a black box at requirements level.\\
 \end{tabularx}
 \end{table}
  
@@ -195,7 +195,7 @@ PredictiveMaintenance\-System & Operations only & The software, treated as a bla
   \item SensorBundle 0..* -- 1 FailureMode (association ``classifiedAs''): each bundle has exactly one failure mode after classification.
   \item PredictiveMaintenanceSystem 1 -- 0..* Alert (composition): the System owns the Alerts it raises.
   \item Alert 1..* -- 1..* MaintenanceOperator (association ``notifies''): each alert is shown to the connected operators.
-  \item MaintenanceManager 0..* -- 1 System (association ``configures''): a manager can change the active strategy at runtime.
+  \item MaintenanceManager 1..* -- 1 System (association ``configures''): a manager can change the active strategy at runtime.
   \item PredictiveMaintenanceSystem \guillemotleft observe\guillemotright{} Machine and SensorBundle: the System observes them without controlling them (the World-and-Machine view).
   \item Machine \guillemotleft use\guillemotright{} MachineStatus and Alert \guillemotleft use\guillemotright{} Severity: each class uses the corresponding enumeration as the type of one of its attributes.
 \end{itemize}
@@ -225,7 +225,7 @@ Because the Operator is not assumed to have machine-learning expertise, the dash
 
 \subsection{Product Functions}
 This section lists the Functional Requirements (FRs). Each is uniquely numbered, atomic, follows the optative mood, and is traced to one or more goals (G1--G5). 
-FRs follow the [condition] [subject] [action] [object] [constraint] template used in the course.
+FRs follow the [condition] [subject] Template [action] [object] [constraint] used in the course.
 
 \subsubsection{Data ingestion}
 \begin{itemize}
@@ -241,7 +241,7 @@ FRs follow the [condition] [subject] [action] [object] [constraint] template use
   \item \textbf{FR-6} -- The System shall classify each received record into one of six classes: NORMAL, TWF, HDF, PWF, OSF, RNF. (G1, G2)
   \item \textbf{FR-7} -- The System shall delegate the prediction to the currently active strategy. (G4)
   \item \textbf{FR-8} -- The System shall provide an operation to switch the active strategy at runtime. The switch shall take effect on the next record. (G4)
-  \item \textbf{FR-9} -- The System shall achieve a macro-averaged F1-score of at least 0.80 on the AI4I hold-out test set for the strategy selected at deployment time. (G1)
+  \item \textbf{FR-9} -- The System shall achieve a recall of at least 0.90 on the AI4I hold-out test set for the strategy selected at deployment time. (G1)
   \item \textbf{FR-10} -- The System shall provide at least three concrete strategies in the delivered prototype: Random Forest, Decision Tree, XGBoost.
 \end{itemize}
 
@@ -300,7 +300,7 @@ Every Non-Functional Requirement (NFR) is quantified so that conformance can be 
 \subsubsection{Domain Assumptions}
 Domain assumptions describe properties of the world the System relies on but does not control. They are stated in the indicative mood.
 \begin{itemize}
-  \item \textbf{DA-1} -- The AI4I 2020 dataset is available locally as a CSV file with the schema documented at the UCI repository, and contains 10{,}000 records.
+  \item \textbf{DA-1} -- The AI4I 2020 dataset is available locally as a CSV file with the schema documented in the UCI repository and contains 10{,}000 records.
   \item \textbf{DA-2} -- The labels in the AI4I dataset correctly identify the failure mode of each record.
   \item \textbf{DA-3} -- The host running the prototype has a display capable of rendering the dashboard at a refresh rate of at least 1 Hz.
   \item \textbf{DA-4} -- The Maintenance Operator and the Maintenance Manager are the only human actors interacting with the dashboard during a shift.
@@ -317,10 +317,9 @@ Domain assumptions describe properties of the world the System relies on but doe
 
 \subsubsection{Constraints}
 \begin{itemize}
-  \item \textbf{C-1} -- The implementation shall enforce the Strategy design pattern for the ML algorithms.
-  \item \textbf{C-2} -- The implementation shall enforce the Observer design pattern between the data source (Subject) and the alert manager / dashboard (Observers).
-  \item \textbf{C-3} -- Automated physical control, direct actuation on the machine, and RUL prediction are out of scope.
-  \item \textbf{C-4} -- The prototype shall run on a single developer laptop,and multi-host is out of scope.
+  \item \textbf{C-1} -- The prototype shall run on a single developer laptop, and multi-host is out of scope.
+   \item \textbf{C-2} -- The system must operate exclusively on the static AI4I 2020 dataset.
+   \item \textbf{C-3} -- The system must not issue control commands or actuate the machine in any way.
 \end{itemize}
 
 
