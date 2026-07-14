@@ -113,7 +113,7 @@ The System is intended to satisfy the following goals (G):
 Anomaly & A sensor reading whose classification differs from NORMAL.\\
 Failure mode & One of the five AI4I 2020 categories: Tool Wear Failure (TWF), Heat Dissipation Failure (HDF), Power Failure (PWF), Overstrain Failure (OSF), Random Failure (RNF).\\
 Domain assumption (DA) & A property of the world the System relies on but is not controlled. \\
-Functional requirement (FR) & What the System shall do. Stated in the optative mood (shall, should).\\
+Functional requirement (FR) & What the System should do. Stated in the optative mood.\\
 Non-functional requirement (NFR) & A quantified property the System shall satisfy (latency, availability etc.).\\
 Observer pattern & Behavioral pattern realizing a 1-to-N dependency between a Subject and several Observers, prescribed between the data source and the alert/dashboard side.\\
 Strategy pattern & Behavioral pattern that encapsulates a family of interchangeable algorithms, prescribed for the ML prediction models.\\
@@ -241,24 +241,26 @@ FRs follow the [condition] [subject] Template [action] [object] [constraint] use
   \item \textbf{FR-6} -- The System shall classify each received record into one of six classes: NORMAL, TWF, HDF, PWF, OSF, RNF. (G1, G2)
   \item \textbf{FR-7} -- The System shall delegate the prediction to the currently active strategy. (G4)
   \item \textbf{FR-8} -- The System shall provide an operation to switch the active strategy at runtime. The switch shall take effect on the next record. (G4)
-  \item \textbf{FR-9} -- The System shall achieve a recall of at least 0.90 on the AI4I hold-out test set for the strategy selected at deployment time. (G1)
-  \item \textbf{FR-10} -- The System shall provide at least three concrete strategies in the delivered prototype: Random Forest, Decision Tree, XGBoost.
+  \item \textbf{FR-9} -- The System shall achieve a recall of at least 0.90 on the AI4I hold-out test set for the strategy selected at deployment  except RNF (random failures) as they are not predictable due to independence from sensors. (G1)
+  \item \textbf{FR-10} -- The System shall provide at least three concrete strategies in the delivered prototype: Random Forest, Decision Tree, XGBoost. (G4)
 \end{itemize}
 
-\subsubsection{Alerting}
+\subsubsection{Alerting (all have G2 except FR-14)}
 \begin{itemize}
-  \item \textbf{FR-11} -- The System shall raise an Alert for every classification that differs from NORMAL. (G2)
+  \item \textbf{FR-11} -- The System shall raise an Alert for every classification that differs from NORMAL. 
   \item \textbf{FR-12} -- Each Alert shall contain a unique identifier, the timestamp of the offending record, the predicted failure mode, a severity level (LOW, MEDIUM, HIGH) and the offending sensor values.
   \item \textbf{FR-13} -- The System shall keep a persistent log of every Alert it raises, accessible from the dashboard.
+  \item \textbf{FR-14} -- The System shall keep a persistent log of every received SensorBundle together with its classification, so that readings and results produced while an Observer is disconnected remain available in the historical log when it reconnects. (G5)
 \end{itemize}
 
 \subsubsection{Dashboard}
 \begin{itemize}
   \item \textbf{FR-15} -- The dashboard shall display a real-time trend chart for every monitored sensor (tool wear, torque, rotational speed, air and process temperature). (G3)
-  \item \textbf{FR-16} -- The dashboard shall display every active Alert with its full information (FR-12) and a visual indication of severity.
+  \item \textbf{FR-16} -- The dashboard shall display every active Alert with its full information (FR-12) and a visual indication of severity. (G2)
   \item \textbf{FR-17} -- The dashboard shall allow a Maintenance Operator to acknowledge an active Alert with a single action (triggers FR-14).
   \item \textbf{FR-18} -- The dashboard shall allow a Maintenance Manager to select the active strategy from the list of registered strategies. (G4)
-  \item \textbf{FR-19} -- On receiving STREAM\_ENDED, the dashboard shall display a ``Stream ended'' notification.
+  \item \textbf{FR-19} -- On receiving STREAM\_ENDED, the dashboard shall display a ``Stream ended'' notification. (G5)
+  \item \textbf{FR-20} -- The dashboard should allow a Maintenance Operator to start, pause, resume,, and stop the data steam within FR-2 bounds, thereby driving the transitions of the stream life cycle as in FSM-1. (G5)
 \end{itemize}
 
 \subsubsection{Goal Requirement Traceability}
@@ -267,10 +269,10 @@ The Table below shows that every goal is covered by at least one requirement and
 \begin{tabularx}{\textwidth}{>{\bfseries}p{5.2cm} Y}
 \rowcolor{navy}\hc{Goal} & \hc{Covering requirements}\\
 G1 -- Accurate Detection & FR-6, FR-9\\
-G2 -- Failure Classification & FR-6, FR-11\\
-G3 -- Latency $<$ 2 s & FR-1, FR-2, FR-15, NFR-1, NFR-2\\
-G4 -- Runtime Interchangable Model & FR-7, FR-8, FR-10, FR-18, NFR-4\\
-G5 -- decoupled components & FR-3, FR-4, NFR-3, NFR-5, NFR-6\\
+G2 -- Failure Classification & FR-6, FR-11, FR-12, FR-13, FR-16, FR-17\\
+G3 -- Latency $<$ 2 s & FR-1, FR-2, FR-15, NFR-1\\
+G4 -- Runtime Interchangeable Model & FR-7, FR-8, FR-10, FR-18, NFR-3\\
+G5 -- Decoupled Components & FR-3, FR-4, FR-5, FR-14, FR-19, FR-20, NFR-2, NFR-4, NFR-5\\
 \end{tabularx}
 \end{table}
 
@@ -375,7 +377,7 @@ $S = \{$ STOPPED (initial), STREAMING, PAUSED, ENDED (final) $\}$; $I = \{$ star
 \section{References}
 \begin{itemize}
 
-
+    \item S. Matzka. \textit{Explainable Artificial Intelligence for Predictive Maintenance Applications}. Proc. Third International Conference on Artificial Intelligence for Industries (AI4I) 2020, IEEE, pp. 69--74. \url{https://ieeexplore.ieee.org/document/9253083}
   \item M. Jackson. \textit{The World and the Machine}. Proc. ICSE 1995, ACM, pp. 283--292. \url{https://doi.org/10.1145/225014.225041}
   \item B. Nuseibeh, S. Easterbrook. \textit{Requirements Engineering: a Roadmap}. Proc. ICSE 2000, ACM, pp. 35--46. \url{https://doi.org/10.1145/336512.336523}
   \item E. Gamma, R. Helm, R. Johnson, J. Vlissides. \textit{Design Patterns: Elements of Reusable Object-Oriented Software}. Addison-Wesley, 1994.
