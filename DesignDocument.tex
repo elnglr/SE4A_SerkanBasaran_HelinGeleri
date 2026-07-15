@@ -74,35 +74,91 @@
 \section{Introduction}
 
 \subsection{Purpose}
-This Design Document (DD) describes the software architecture of the Real-Time Predictive Maintenance and Anomaly Detection System, which we will refer to as the System. Where the RASD fixed what the System must do, this document explains how the System is built. 
-The components it is divided into: the interfaces through which they cooperate, the classes that realise each component, and the architectural patterns we adopted together with the reasons for each choices.
+This Design Document (DD) describes the software architecture of the Real-Time Predictive Maintenance and Anomaly Detection in the System.  It builds directly on the Requirements Analysis and Specification Document (RASD). Where the RASD fixed \emph{what} the System shall do, this document instead explains \emph{how} the System is built: the components it is decomposed into, the interfaces through which they cooperate, the classes that realize each component, the way the objects interact at run time, and the architectural styles and design patterns we adopted together with the reasons behind each choice.
 
-Design is the activitiy that bridges requirements and implementation: it takes the system requirements as input and decomposes the system into modules, defining both the relationships and the interactions among them. We treat the architecture as the set of modules and related relationships.
+Design is the activity that bridges requirements and implementation: it takes the requirements as input and decomposes the System into modules, defining the relationships and the interactions among them. We treat the architecture as the set of modules with their relationships: a structural view first (components, then classes), a behavioral view next (sequence diagrams and state machines), and finally the rationale (styles and patterns).
+
+As stated in the RASD, the System replays the AI4I 2020 Predictive Maintenance Dataset row by row to imitate a live sensor stream, classifies every reading as NORMAL or as one of the five AI4I failure modes, and raises visual alerts on a monitoring dashboard. It is strictly a monitoring software: it issues no machine commands (C-3 in RASD) and it does not estimate Remaining Useful Life. Every functional requirement, non-functional requirement and constraint of the RASD is carried through to a concrete design element, and in here, Section 5 tracks that mapping explicitly.
 
 
 
 \subsection{Definitions, Acronyms, Abbreviations}
 
 
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} Y}
+\rowcolor{navy}\hc{Term} & \hc{Definition}\\
+Subject / Observer & Roles of the Observer pattern: a Subject keeps a dynamic set of Observers and notifies each of them when its state changes (a 1-to-N dependency).\\
+Push / Pull mode & Two notification styles of the Observer pattern. In push mode the Subject sends the new data as an argument of the notification; in pull mode the Observer reads back what it needs from the Subject.\\
+Strategy & The selected pattern that chosen dynamically and is interchangeable prediction object.\\
+SensorBundle & A single, unified group of sensor readings corresponding to a single AI4I row, published as one event.\\
+ClassificationResult & The event the MLEngine publishes: a SensorBundle together with the FailureMode produced for it.\\
+IStreamControl & The control interface of the DataStreamer: start, pause, resume, stop and rate selection, invoked from the dashboard.\\
+IAlertQuery & The query interface of the AlertManager: read the active alerts and acknowledge them (one by one or all at once).\\
+UML & Unified Modeling Language, the notation used for all diagrams in this document.\\
+\end{tabularx}
+\end{table}
+
+
 
 \subsection{Revision History}
-
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.6cm} p{2.6cm} p{4.2cm} Y}
+\rowcolor{navy}\hc{Version} & \hc{Date} & \hc{Author} & \hc{Description}\\
+1.0 & 06/07/2026 & S. Basaran, H. Geleri & Internal draft: first component and class views.\\
+2.0 & 15/07/2026 & S. Basaran, H. Geleri & First issue: consolidated four-component architecture, stream control from the dashboard, alert detail pop-up and acknowledge-all interaction, full traceability, implementation / integration / test plan.\\
+\end{tabularx}
+\end{table}
 
 
 \subsection{Document Structure}
-
+Section 2 presents the architectural design: an outline of the chosen style (2.1), the component view (2.2), the class view (2.3), dynamic view using state and sequence diagrams (2.4), and the selected styles and patterns with their justifications (2.5). \\
+Section 3 describes the user interface. \\
+Section 4 covers every RASD requirement and constraint to the design elements that satisfy it. \\
+Section 5 defines the order in which we implement, integrate, and test the sub-components. Section 6 lists the references.
 
 
 
 \section{Architectural Design}
 
+\subsection{Overview}
+The System is one-way and consists of four components: the \textbf{DataStreamer}, the \textbf{MLEngine}, the \textbf{AlertManager} and the \textbf{Dashboard}. Data flows in a single direction along the pipeline and the components are wired to one another only through notification interfaces, never through direct knowledge of each other's internals. There is a separate interface for the prediction algorithm so that it can be replaced at runtime. This setup was chosen to ensure that a crash in one part of the system does not break the others (NFR-2), and to allow for new prediction models and features to be added later without rewriting the original code (NFR-3 or NFR-4).
 
+
+Three ideas shape the whole architecture:
+\begin{itemize}
+  \item \textbf{Event-driven pipeline (architectural style).} Each stage has a single responsibility and hands its output to the next stage as an event. The data path is straightforward, and each stage can be tested in isolation.
+  \item \textbf{Observer pattern (behavioral).} The links between the stages are Subject-to-Observer notifications in push mode, which provides the loose coupling and the open/closed property the RASD demands (NFR-2, NFR-4).
+  \item \textbf{Strategy pattern (behavioral).} The classification algorithm inside the MLEngine is one interchangeable object among a family, so the model can be swapped during an operation and new models can be added without touching the engine (NFR-3, FR-8, FR-10).
+\end{itemize}
+
+
+At the level of the modular structure, the USES relation among our components is a hierarchy (a directed acyclic graph): the Dashboard uses the AlertManager (queries) and the DataStreamer (stream control), every component uses the shared interfaces, and nothing uses a component that directly or indirectly. 
+Note that the two upward-looking links of the Dashboard \emph{use dependencies on interfaces} (IAlertQuery, IStreamControl): the publishers never depend on the Dashboard, so the notification flow remains strictly one-directional, and a Dashboard crash will not affect upstream (NFR-5).
 
 
 \subsection{Component View}
 
+Figure~\ref{fig:comp} shows the four components and the interfaces between them. The DataStreamer reads the AI4I CSV file and replays each row as a SensorBundle, publishing it to its observers with a configurable inter-arrival delay (FR-1, FR-2). The MLEngine subscribes to the DataStreamer; for every bundle it produces a FailureMode through the active strategy and re-publishes a ClassificationResult to its own observers (FR-6, FR-7). The AlertManager and the Dashboard both subscribe to the MLEngine: the AlertManager turns every non-normal result into a logged Alert (FR-11 to FR-13), while the Dashboard renders the live trends and the current status (FR-15, FR-16). The Dashboard additionally reads and acknowledges alerts through IAlertQuery and drives the stream through IStreamControl.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{figures/DD_ComponentView.pdf}
+\caption{Component view: four decoupled components connected through interfaces, with the AI4I file as the external data source. Dashed arrows are use dependencies on the IAlertQuery and IStreamControl interfaces.}
+\label{fig:comp}
+\end{figure}
 
 
+The table below summarizes each component and their interface.
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} p{3.0cm} Y}
+\rowcolor{navy}\hc{Interface} & \hc{Provided by} & \hc{Main operations}\\
+Subject & DataStreamer, MLEngine & attach(o), detach(o), notifyObservers(e) -- lets observers subscribe and unsubscribe at any time during execution (FR-3, FR-4).\\
+Observer & MLEngine, AlertManager, Dashboard & update(e) -- the single entry point through which an event (a SensorBundle or a ClassificationResult) is delivered in push mode (FR-3).\\
+IAlertQuery & AlertManager & getActiveAlerts(), acknowledge(id, user), acknowledgeAll(user) -- lets the Dashboard read and acknowledge alerts, individually or all at once, without knowing how they are stored (FR-13, FR-17).\\
+IStreamControl & DataStreamer & start(), pause(), resume(), stop(), setRate(delay) -- lets the Dashboard drive the stream lifecycle of RASD FSM-1 and tune the replay rate within the FR-2 range.\\
+PredictionStrategy & The Concrete strategy classes (used by MLEngine) & predict(bundle) : FailureMode -- the only thing the MLEngine knows about a model (FR-7).\\
+\end{tabularx}
+\end{table}
 
 \subsection{Class View}
 
