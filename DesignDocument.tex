@@ -160,11 +160,66 @@ PredictionStrategy & The Concrete strategy classes (used by MLEngine) & predict(
 \end{tabularx}
 \end{table}
 
+
+
+
+
+
+
+
+
 \subsection{Class View}
+Figure~\ref{fig:class} decompose the components into classes and makes the two patterns explicit, namely Observer and Strategy. On the Observer side, the DataStreamer is a Concrete Subject; the MLEngine plays two roles at once (Observer of the DataStreamer, Subject for its own results); the AlertManager and the Dashboard are Concrete Observers. On the Strategy side, the MLEngine depends only on the PredictionStrategy interface, which the three concrete models realize (FR-10). The DataStreamer additionally realizes IStreamControl and the AlertManager realizes IAlertQuery; the Dashboard holds "use dependencies" on both.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{DD_ClassView}
+\caption{Design class diagram: the Observer pattern (streaming and alerts) combined with the Strategy pattern (prediction). Dashed hollow-head arrows are realizations, the solid open-head arrows are associations (notifies, strategy), and the dashed open-head arrows are use dependencies.}
+\label{fig:class}
+\end{figure}
+
+
+
+
+
+\subsubsection{Responsibilities of the main classes}
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.7cm} p{3.0cm} Y}
+\rowcolor{navy}\hc{Class} & \hc{Pattern role} & \hc{Responsibility}\\
+DataStreamer & Concrete Subject & Reads AI4I rows and publishes them with the delay (FR-1, FR-2); notifies its observers with each SensorBundle (FR-3); outputs STREAM\_ENDED after the last row (FR-5); provides IStreamControl so the stream can be started, paused, resumed and stopped from the Dashboard (RASD FSM-1).\\
+
+MLEngine & Observer + Subject & Receives bundles, classifies each one by forwarding to the active strategy (FR-6, FR-7), and notifies its observers with the ClassificationResult. Exposes setStrategy() and listStrategies() so the model can be swapped at run time (FR-8, FR-18).\\
+
+Prediction Strategy & Strategy interface & Declares predict(bundle) : FailureMode, the single operation the MLEngine relies on.\\
+
+RandomForest /DecisionTree /XGBoost Strategy & Concrete Strategy & Each contains a model trained offline on the AI4I training split and implements predict(); the three  strategies are interchangeable (FR-9, FR-10).\\
+AlertManager & Concrete Observer & Raises an Alert with id, timestamp, mode, severity and related values for every non-normal result (FR-11, FR-12); keeps a persistent log (FR-13); supports acknowledge(id, user) and acknowledgeAll(user), recording the user and the time; provides getActiveAlerts() to the Dashboard.\\
+Dashboard & Concrete Observer & Renders live trends and alerts (FR-15, FR-16); opens the detail pop-up when the operator clicks an alert; performs batch acknowledgement (FR-17); lets the manager pick the active strategy (FR-18); shows the stream-ended notice (FR-19); drives the stream through IStreamControl.\\
+\end{tabularx}
+\end{table}
+
+
+
+
+
+
 
 
 
 \subsection{Runtime View}
+The runtime view shows how the objects interact to carry out the key scenarios of the RASD.
+\subsubsection{Detect, classify and notify (RASD Scenario S2)}
+Figure~\ref{fig:seqpipe} shows the main pipeline. The DataStreamer publishes the next bundle to the MLEngine, which forwards the prediction to the active strategy, obtains the failure mode and notifies its observers. The AlertManager raises a high-severity alert and appends it to the log; the Dashboard pulls the active alerts and outputs them next to the live trends. The stream is in "STREAMING" state, thus it is placed inside a loop.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{DD_Seq_Pipeline}
+\caption{Run-time view of the publish -- classify -- alert and display pipeline (RASD Scenario S2).}
+\label{fig:seqpipe}
+\end{figure}
+
+
+
+
+
 
 
 
