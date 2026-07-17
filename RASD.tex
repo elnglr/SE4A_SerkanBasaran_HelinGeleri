@@ -194,7 +194,7 @@ Predictive\ Maintenance\-System & Operations only & The software, treated as a b
   \item SensorBundle 1 -- 1..* Reading (aggregation): a bundle groups the readings produced at an instant.
   \item SensorBundle 0..* -- 1 FailureMode (association ``classifiedAs''): each bundle has exactly one failure mode after classification.
   \item PredictiveMaintenanceSystem 1 -- 0..* Alert (composition): the System owns the Alerts it raises.
-  \item Alert 1..* -- 1..* MaintenanceOperator (association ``notifies''): each alert is shown to the connected operators.
+  \item Alert 0..* -- 1..* MaintenanceOperator (association ``notifies''): each alert is shown to the connected operators.
   \item MaintenanceManager 1..* -- 1 System (association ``configures''): a manager can change the active strategy at runtime.
   \item PredictiveMaintenanceSystem \guillemotleft observe\guillemotright{} Machine and SensorBundle: the System observes them without controlling them (the World-and-Machine view).
   \item Machine \guillemotleft use\guillemotright{} MachineStatus and Alert \guillemotleft use\guillemotright{} Severity: each class uses the corresponding enumeration as the type of one of its attributes.
