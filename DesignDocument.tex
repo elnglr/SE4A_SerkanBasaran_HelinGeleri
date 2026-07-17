@@ -143,7 +143,7 @@ Figure~\ref{fig:comp} shows the four components and the interfaces between them.
 
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth]{figures/DD_ComponentView.pdf}
-\caption{Component view: four decoupled components connected through interfaces, with the AI4I file as the external data source. Dashed arrows are use dependencies on the IAlertQuery and IStreamControl interfaces.}
+\caption{Component view: four decoupled components connected through interfaces, with the AI4I file as the external data source. Dashed arrows are "use" dependencies on the IAlertQuery and IStreamControl interfaces.}
 \label{fig:comp}
 \end{figure}
 
@@ -172,8 +172,8 @@ PredictionStrategy & The Concrete strategy classes (used by MLEngine) & predict(
 Figure~\ref{fig:class} decompose the components into classes and makes the two patterns explicit, namely Observer and Strategy. On the Observer side, the DataStreamer is a Concrete Subject; the MLEngine plays two roles at once (Observer of the DataStreamer, Subject for its own results); the AlertManager and the Dashboard are Concrete Observers. On the Strategy side, the MLEngine depends only on the PredictionStrategy interface, which the three concrete models realize (FR-10). The DataStreamer additionally realizes IStreamControl and the AlertManager realizes IAlertQuery; the Dashboard holds "use dependencies" on both.
 
 \begin{figure}[H]\centering
-\includegraphics[width=\textwidth]{DD_ClassView}
-\caption{Design class diagram: the Observer pattern (streaming and alerts) combined with the Strategy pattern (prediction). Dashed hollow-head arrows are realizations, the solid open-head arrows are associations (notifies, strategy), and the dashed open-head arrows are use dependencies.}
+\includegraphics[width=\textwidth]{figures/DD_ClassView.pdf}
+\caption{Design class diagram: the Observer pattern (streaming and alerts) combined with the Strategy pattern (prediction).}
 \label{fig:class}
 \end{figure}
 
@@ -207,11 +207,16 @@ Dashboard & Concrete Observer & Renders live trends and alerts (FR-15, FR-16); o
 
 \subsection{Runtime View}
 The runtime view shows how the objects interact to carry out the key scenarios of the RASD.
+
+
+
+
+
 \subsubsection{Detect, classify and notify (RASD Scenario S2)}
 Figure~\ref{fig:seqpipe} shows the main pipeline. The DataStreamer publishes the next bundle to the MLEngine, which forwards the prediction to the active strategy, obtains the failure mode and notifies its observers. The AlertManager raises a high-severity alert and appends it to the log; the Dashboard pulls the active alerts and outputs them next to the live trends. The stream is in "STREAMING" state, thus it is placed inside a loop.
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.95\textwidth]{DD_Seq_Pipeline}
+\includegraphics[width=0.95\textwidth]{figures/DD_Seq_Pipeline.pdf}
 \caption{Run-time view of the publish -- classify -- alert and display pipeline (RASD Scenario S2).}
 \label{fig:seqpipe}
 \end{figure}
@@ -222,9 +227,51 @@ Figure~\ref{fig:seqpipe} shows the main pipeline. The DataStreamer publishes the
 
 
 
+\subsubsection{Strategy switch at run time (RASD Scenario S3)}
+Figure~\ref{fig:seqswitch} shows the model switch. The manager opens the settings panel; the Dashboard asks the MLEngine for the registered strategies and shows them in a drop-down. When the manager selects a different model, the Dashboard calls setStrategy() on the MLEngine, which simply replaces its strategy reference and confirms; the status  is refreshed with the new model name. The very next bundle is classified by the new strategy, with no interruption to ingestion. This is the Open/Closed Principle in action: the code is untouched while the behavior changes (FR-8, FR-18, NFR-3).
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{figures/DD_Seq_StrategySwitch.pdf}
+\caption{Run-time view of the strategy switch (RASD Scenario S3).}
+\label{fig:seqswitch}
+\end{figure}
+
+
+
+
+
+\subsubsection{Alert detail pop-up and acknowledge-all}
+Figure~\ref{fig:seqack} details the alert interaction on the Dashboard, considering FR-16 and FR-17. When the operator clicks an alert, the Dashboard opens a detail pop-up with the full alert information (failure mode, severity, timestamp and the related sensor values); viewing the pop-up does \emph{not} acknowledge the alert and produces no notification. When the operator clicks \textbf{Acknowledge All}, the Dashboard calls acknowledgeAll(user) on the AlertManager, which acknowledges every active alert and records the user and the time in the log,then the Dashboard  shows \emph{one} acknowledgment confirmation notification for the whole batch and moves the notifications to the history panel. A single acknowledge(id, user) on one notification is still available (FR-17) but it moves the notifications silently.
+
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{figures/DD_Seq_AlertPopup.pdf}
+\caption{Run-time view of the alert detail pop-up and of the acknowledge-all interaction. The confirmation is sent only for the bulk acknowledgment.}
+\label{fig:seqack}
+\end{figure}
+
+
+
+
 
 \subsection{Selected Architectural Styles and Patterns}
+\subsubsection{Event-driven pipeline (architectural style)}
+The four components are arranged as a one-directional, event-driven pipeline. This style was chosen because the data comes as a stream and its readings must be classified in order, and also the pipeline gives a single clear responsibility for each stage.The practical benefit is testability. (Refer to Section 5)
 
+
+\subsubsection{Observer pattern (streaming and alerts)}
+
+
+\textbf{Why.} The RASD requires a 1-to-N, decoupled dependency, with no tight coupling and no polling. The Observer pattern is the behavioral pattern for this situation: a Subject realizes a dependency to N Observers, and when its state changes the dependent objects are notified and react.
+
+
+\noindent\textbf{How.} The DataStreamer and the MLEngine are Subjects; the MLEngine, the AlertManager and the Dashboard are Observers. Push mode was used rather than pull mode, because in the pipeline every observer needs the new reading immediately and there is no benefit in making them read it back.
+
+
+\subsubsection{Strategy pattern (prediction algorithms)}
+\textbf{Why.} RASD (FR-8 and NFR-3) requires the prediction model to be swappable at run time and new models to be addable without touching the  logic. Define a family of algorithms, and make the objects interchangeable,so the client can switch algorithm at run time. 
+It has 3 different strategies(RandomForest/ DecisionTree / XGBoost) for predicting while MLEngine (the client) can switch these algorithms at run time.
+
+\noindent\textbf{How.} The MLEngine keeps a single reference to a PredictionStrategy. It calls predict(bundle) on whatever strategy is active. Adding a model means writing one new class that realizes PredictionStrategy and registering it; switching means a single setStrategy() call from the Dashboard (FR-18). The MLEngine and everything downstream are untouched, which is again the Open/Closed Principle.
 
 
 
