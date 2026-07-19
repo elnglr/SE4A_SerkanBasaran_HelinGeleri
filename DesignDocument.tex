@@ -37,7 +37,7 @@
 %  header
 \pagestyle{fancy}\fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
-\fancyhead[L]{\small\color{greyc}RASD -- Predictive Maintenance \& Anomaly Detection}
+\fancyhead[L]{\small\color{greyc}Design Document - Predictive Maintenance \& Anomaly Detection}
 \fancyfoot[C]{\small\color{greyc}\thepage}
 
 \setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
@@ -55,7 +55,6 @@
 \vspace{2.2cm}
 {\Huge\bfseries Design Document\par}
 \vspace{0.5cm}
-{\Large\color{greyc} (DD)\par}
 \vspace{1.0cm}
 {\large\itshape\color{navy} Real-Time Predictive Maintenance and Anomaly Detection System\par}
 \vspace{2.2cm}
@@ -74,11 +73,11 @@
 \section{Introduction}
 
 \subsection{Purpose}
-This Design Document (DD) describes the software architecture of the Real-Time Predictive Maintenance and Anomaly Detection in the System.  It builds directly on the Requirements Analysis and Specification Document (RASD). Where the RASD fixed \emph{what} the System shall do, this document instead explains \emph{how} the System is built: the components it is decomposed into, the interfaces through which they cooperate, the classes that realize each component, the way the objects interact at run time, and the architectural styles and design patterns we adopted together with the reasons behind each choice.
+This Design Document describes the software architecture of the Real-Time Predictive Maintenance and Anomaly Detection in the System.  It builds directly on the Requirements Analysis and Specification Document (RASD).
 
-Design is the activity that bridges requirements and implementation: it takes the requirements as input and decomposes the System into modules, defining the relationships and the interactions among them. We treat the architecture as the set of modules with their relationships: a structural view first (components, then classes), a behavioral view next (sequence diagrams and state machines), and finally the rationale (styles and patterns).
+Design is the activity that bridges requirements and implementation: it takes the requirements as input and breaks the System into modules, defining the relationships and the interactions among them. We treat the architecture as the set of modules with their relationships: a structural view first (components, then classes), a behavioral view next (sequence diagrams and state machines), and finally the rationale (styles and patterns).
 
-As stated in the RASD, the System replays the AI4I 2020 Predictive Maintenance Dataset row by row to imitate a live sensor stream, classifies every reading as NORMAL or as one of the five AI4I failure modes, and raises visual alerts on a monitoring dashboard. It is strictly a monitoring software: it issues no machine commands (C-3 in RASD) and it does not estimate Remaining Useful Life. Every functional requirement, non-functional requirement and constraint of the RASD is carried through to a concrete design element, and in here, Section 5 tracks that mapping explicitly.
+As stated in the RASD, the System replays the AI4I 2020 Predictive Maintenance Dataset row by row to imitate a live sensor stream, classifies every reading as NORMAL or as one of the five AI4I failure modes, and raises visual alerts on a monitoring dashboard. It is strictly a monitoring software: it issues no machine commands and it does not estimate Remaining Useful Life. Every functional requirement, non-functional requirement and constraint of the RASD is carried.
 
 
 
@@ -107,6 +106,7 @@ UML & Unified Modeling Language, the notation used for all diagrams in this docu
 \rowcolor{navy}\hc{Version} & \hc{Date} & \hc{Author} & \hc{Description}\\
 1.0 & 06/07/2026 & S. Basaran, H. Geleri & Internal draft: first component and class views.\\
 2.0 & 15/07/2026 & S. Basaran, H. Geleri & Four-component architecture, Event-Pipeline architectural design.\\
+2.1 & 19/07/2026 & S. Basaran, H. Geleri & UI Design, FR and NFR mapping with goals
 \end{tabularx}
 \end{table}
 
@@ -133,13 +133,13 @@ Three ideas shape the whole architecture:
 \end{itemize}
 
 
-At the level of the modular structure, the USES relation among our components is a hierarchy (a directed acyclic graph): the Dashboard uses the AlertManager (queries) and the DataStreamer (stream control), every component uses the shared interfaces, and nothing uses a component that directly or indirectly. 
-Note that the two upward-looking links of the Dashboard \emph{use dependencies on interfaces} (IAlertQuery, IStreamControl): the publishers never depend on the Dashboard, so the notification flow remains strictly one-directional, and a Dashboard crash will not affect upstream (NFR-5).
+The Dashboard uses the AlertManager (queries) and the DataStreamer (stream control), every component uses the shared interfaces, and nothing uses a component that directly or indirectly. 
+Note that the two upward-looking links of the Dashboard \emph{use dependencies on interfaces} (IAlertQuery, IStreamControl): the publishers never depend on the Dashboard, so the notification flow remains strictly one-directional, and a Dashboard crash will not affect upstream.
 
 
 \subsection{Component View}
 
-Figure~\ref{fig:comp} shows the four components and the interfaces between them. The DataStreamer reads the AI4I CSV file and replays each row as a SensorBundle, publishing it to its observers with a configurable inter-arrival delay (FR-1, FR-2). The MLEngine subscribes to the DataStreamer; for every bundle it produces a FailureMode through the active strategy and re-publishes a ClassificationResult to its own observers (FR-6, FR-7). The AlertManager and the Dashboard both subscribe to the MLEngine: the AlertManager turns every non-normal result into a logged Alert (FR-11 to FR-13), while the Dashboard renders the live trends and the current status (FR-15, FR-16). The Dashboard additionally reads and acknowledges alerts through IAlertQuery and drives the stream through IStreamControl.
+Figure~\ref{fig:comp} shows the four components and the interfaces between them. The DataStreamer reads the AI4I CSV file and replays each row as a SensorBundle, publishing it to its observers with changable  delay (FR-1, FR-2). The MLEngine subscribes to the DataStreamer; for every bundle it produces a FailureMode through the active strategy and publishes a ClassificationResult to its own observers (FR-6, FR-7). The AlertManager and the Dashboard both subscribe to the MLEngine: the AlertManager turns every non-normal result into a logged Alert (FR-11 to FR-13), while the Dashboard renders the live trends and the current status (FR-15, FR-16). The Dashboard reads and acknowledges alerts through IAlertQuery and drives the stream through IStreamControl.
 
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth]{figures/DD_ComponentView.pdf}
@@ -153,10 +153,10 @@ The table below summarizes each component and their interface.
 \begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} p{3.0cm} Y}
 \rowcolor{navy}\hc{Interface} & \hc{Provided by} & \hc{Main operations}\\
 Subject & DataStreamer, MLEngine & attach(o), detach(o), notifyObservers(e) -- lets observers subscribe and unsubscribe at any time during execution (FR-3, FR-4).\\
-Observer & MLEngine, AlertManager, Dashboard & update(e) -- the single entry point through which an event (a SensorBundle or a ClassificationResult) is delivered in push mode (FR-3).\\
-IAlertQuery & AlertManager & getActiveAlerts(), acknowledge(id, user), acknowledgeAll(user) -- lets the Dashboard read and acknowledge alerts, individually or all at once, without knowing how they are stored (FR-13, FR-17).\\
+Observer & MLEngine, AlertManager, Dashboard & update(e) - the single entry point through which an event (a SensorBundle or a ClassificationResult) is delivered in push mode (FR-3).\\
+IAlertQuery & AlertManager & getActiveAlerts(), acknowledge(id, user), acknowledgeAll(user) - lets the Dashboard read and acknowledge alerts, individually or all at once, without knowing how they are stored (FR-13, FR-17).\\
 IStreamControl & DataStreamer & start(), pause(), resume(), stop(), setRate(delay) -- lets the Dashboard drive the stream lifecycle of RASD FSM-1 and tune the replay rate within the FR-2 range.\\
-PredictionStrategy & The Concrete strategy classes (used by MLEngine) & predict(bundle) : FailureMode -- the only thing the MLEngine knows about a model (FR-7).\\
+PredictionStrategy & The Concrete strategy classes (used by MLEngine) & predict(bundle) : FailureMode - the only thing the MLEngine knows about a model (FR-7).\\
 \end{tabularx}
 \end{table}
 
@@ -185,15 +185,15 @@ Figure~\ref{fig:class} decompose the components into classes and makes the two p
 \begin{table}[H]\small
 \begin{tabularx}{\textwidth}{>{\bfseries}p{2.7cm} p{3.0cm} Y}
 \rowcolor{navy}\hc{Class} & \hc{Pattern role} & \hc{Responsibility}\\
-DataStreamer & Concrete Subject & Reads AI4I rows and publishes them with the delay (FR-1, FR-2); notifies its observers with each SensorBundle (FR-3); outputs STREAM\_ENDED after the last row (FR-5); provides IStreamControl so the stream can be started, paused, resumed and stopped from the Dashboard (RASD FSM-1).\\
+DataStreamer & Concrete Subject & Reads AI4I rows and publishes them with the delay (FR-1, FR-2) and it notifies its observers with each SensorBundle (FR-3), so on it outputs STREAM\_ENDED after the last row (FR-5), it provides IStreamControl so the stream can be started, paused, resumed and stopped from the Dashboard .\\
 
 MLEngine & Observer + Subject & Receives bundles, classifies each one by forwarding to the active strategy (FR-6, FR-7), and notifies its observers with the ClassificationResult. Exposes setStrategy() and listStrategies() so the model can be swapped at run time (FR-8, FR-18).\\
 
 Prediction Strategy & Strategy interface & Declares predict(bundle) : FailureMode, the single operation the MLEngine relies on.\\
 
-RandomForest /DecisionTree /XGBoost Strategy & Concrete Strategy & Each contains a model trained offline on the AI4I training split and implements predict(); the three  strategies are interchangeable (FR-9, FR-10).\\
-AlertManager & Concrete Observer & Raises an Alert with id, timestamp, mode, severity and related values for every non-normal result (FR-11, FR-12); keeps a persistent log (FR-13); supports acknowledge(id, user) and acknowledgeAll(user), recording the user and the time; provides getActiveAlerts() to the Dashboard.\\
-Dashboard & Concrete Observer & Renders live trends and alerts (FR-15, FR-16); opens the detail pop-up when the operator clicks an alert; performs batch acknowledgement (FR-17); lets the manager pick the active strategy (FR-18); shows the stream-ended notice (FR-19); drives the stream through IStreamControl.\\
+RandomForest /DecisionTree /XGBoost Strategy & Concrete Strategy & Each contains a model trained offline on the AI4I training split and implements predict(). The three  strategies are interchangeable (FR-9, FR-10).\\
+AlertManager & Concrete Observer & Raises an Alert with id, timestamp, mode, severity and related values for every non-normal result (FR-11, FR-12), keeps a persistent log (FR-13), provides acknowledge(id, user) and acknowledgeAll(user), recording the user and the time and later it provides getActiveAlerts() to the Dashboard.\\
+Dashboard & Concrete Observer & Renders live trends and alerts (FR-15, FR-16), opens the detail pop-up when the operator clicks an alert, performs batch acknowledgement (FR-17), lets the manager pick the active strategy (FR-18) ,shows the stream-ended notice (FR-19), drives the stream through IStreamControl.\\
 \end{tabularx}
 \end{table}
 
@@ -213,7 +213,7 @@ The runtime view shows how the objects interact to carry out the key scenarios o
 
 
 \subsubsection{Detect, classify and notify (RASD Scenario S2)}
-Figure~\ref{fig:seqpipe} shows the main pipeline. The DataStreamer publishes the next bundle to the MLEngine, which forwards the prediction to the active strategy, obtains the failure mode and notifies its observers. The AlertManager raises a high-severity alert and appends it to the log; the Dashboard pulls the active alerts and outputs them next to the live trends. The stream is in "STREAMING" state, thus it is placed inside a loop.
+Figure~\ref{fig:seqpipe} shows the main pipeline. The DataStreamer publishes the next bundle to the MLEngine, which forwards the prediction to the active strategy, obtains the failure mode and notifies its observers. The AlertManager raises a high-severity alert and appends it to the log. The Dashboard pulls the active alerts and outputs them next to the live trends. The stream is in "STREAMING" state, thus it is placed inside a loop.
 
 \begin{figure}[H]\centering
 \includegraphics[width=0.95\textwidth]{figures/DD_Seq_Pipeline.pdf}
@@ -227,7 +227,7 @@ Figure~\ref{fig:seqpipe} shows the main pipeline. The DataStreamer publishes the
 
 
 \subsubsection{Strategy switch at run time (RASD Scenario S3)}
-Figure~\ref{fig:seqswitch} shows the model switch. The manager opens the settings panel; the Dashboard asks the MLEngine for the registered strategies and shows them in a drop-down. When the manager selects a different model, the Dashboard calls setStrategy() on the MLEngine, which simply replaces its strategy reference and confirms; the status  is refreshed with the new model name. The very next bundle is classified by the new strategy, with no interruption to ingestion. This is the Open/Closed Principle in action: the code is untouched while the behavior changes (FR-8, FR-18, NFR-3).
+Figure~\ref{fig:seqswitch} shows the model switch. The manager opens the settings panel and the Dashboard asks the MLEngine for the registered strategies and shows them in a drop-down. When the manager selects a different model, the Dashboard calls setStrategy() on the MLEngine, which  replaces its strategy reference. The status is refreshed with the new model name. The next bundle is classified by the new strategy, with no interruption to ingestion. This is the Open/Closed Principle in action: the code is untouched while the behavior changes (FR-8, FR-18, NFR-3).
 \begin{figure}[H]\centering
 \includegraphics[width=0.9\textwidth]{figures/DD_Seq_StrategySwitch.pdf}
 \caption{Run-time view of the strategy switch (RASD Scenario S3).}
@@ -239,7 +239,7 @@ Figure~\ref{fig:seqswitch} shows the model switch. The manager opens the setting
 
 
 \subsubsection{Alert detail pop-up and acknowledge-all}
-Figure~\ref{fig:seqack} details the alert interaction on the Dashboard, considering FR-16 and FR-17. When the operator clicks an alert, the Dashboard opens a detail pop-up with the full alert information (failure mode, severity, timestamp and the related sensor values); viewing the pop-up does \emph{not} acknowledge the alert and produces no notification. When the operator clicks \textbf{Acknowledge All}, the Dashboard calls acknowledgeAll(user) on the AlertManager, which acknowledges every active alert and records the user and the time in the log,then the Dashboard  shows \emph{one} acknowledgment confirmation notification for the whole batch and moves the notifications to the history panel. A single acknowledge(id, user) on one notification is still available (FR-17) but it moves the notifications silently.
+Figure~\ref{fig:seqack} details the alert interaction on the Dashboard, considering FR-16 and FR-17. When the operator clicks an alert, the Dashboard opens a detail pop-up with the full alert information (failure mode, severity, timestamp and the related sensor values); viewing the pop-up does not acknowledge the alert and produces no notification. When the operator clicks \textbf{Acknowledge All}, the Dashboard calls acknowledgeAll(user) on the AlertManager, which acknowledges every active alert and records the user and the time in the log,then the Dashboard  shows one acknowledgment confirmation notification for the whole batch and moves the notifications to the history panel. A single acknowledge(id, user) on one notification is still available (FR-17) but it moves the notifications silently.
 
 
 \begin{figure}[H]\centering
@@ -265,43 +265,44 @@ The state machine (Figure~\ref{fig:fsmalert}) describes a single alert from pop-
 
 \subsection{Selected Architectural Styles and Patterns}
 \subsubsection{Event-driven pipeline (architectural style)}
-The four components are arranged as a one-directional, event-driven pipeline. This style was chosen because the data comes as a stream and its readings must be classified in order, and also the pipeline gives a single clear responsibility for each stage.The practical benefit is testability. (Refer to Section 5)
+The four components are arranged as a one-directional, event-driven pipeline. This style was chosen because the data comes as a stream and its readings must be classified in order. The practical benefit is testability. (Refer to Section 5)
 
 
 \subsubsection{Observer pattern (streaming and alerts)}
 
 
-\textbf{Why.} The RASD requires a 1-to-N, decoupled dependency, with no tight coupling and no polling. The Observer pattern is the behavioral pattern for this situation: a Subject realizes a dependency to N Observers, and when its state changes the dependent objects are notified and react.
+\textbf{Why:} The RASD requires a 1-to-N, decoupled dependency, with no tight coupling and no polling. The Observer pattern is the behavioral pattern for this situation: a Subject realizes a dependency to N Observers, and when its state changes the dependent objects are notified and react.
 
 
-\noindent\textbf{How.} The DataStreamer and the MLEngine are Subjects; the MLEngine, the AlertManager and the Dashboard are Observers. Push mode was used rather than pull mode, because in the pipeline every observer needs the new reading immediately and there is no benefit in making them read it back.
+\noindent\textbf{How:} The DataStreamer and the MLEngine are Subjects; the MLEngine, the AlertManager and the Dashboard are Observers. Push mode was used rather than pull mode, because in the pipeline every observer needs the new reading immediately and there is no benefit in making them read it back.
 
 
 \subsubsection{Strategy pattern (prediction algorithms)}
-\textbf{Why.} RASD (FR-8 and NFR-3) requires the prediction model to be swappable at run time and new models to be addable without touching the  logic. Define a family of algorithms, and make the objects interchangeable,so the client can switch algorithm at run time. 
+\textbf{Why:} RASD (FR-8 and NFR-3) requires the prediction model to be swappable at run time and new models to be addable without touching the  logic. Define a family of algorithms, and make the objects interchangeable,so the client can switch algorithm at run time. 
 It has 3 different strategies(RandomForest/ DecisionTree / XGBoost) for predicting while MLEngine (the client) can switch these algorithms at run time.
 
-\noindent\textbf{How.} The MLEngine keeps a single reference to a PredictionStrategy. It calls predict(bundle) on whatever strategy is active. Adding a model means writing one new class that realizes PredictionStrategy and registering it; switching means a single setStrategy() call from the Dashboard (FR-18). The MLEngine and everything downstream are untouched, which is again the Open/Closed Principle.
+\noindent\textbf{How:} The MLEngine keeps a single reference to a PredictionStrategy. It calls predict(bundle) on whatever strategy is active. Adding a model means writing one new class that realizes PredictionStrategy and registering it. Switching means a single setStrategy() call from the Dashboard (FR-18).
 
 
 
 \section{User Interface Design}
-The user interface is a single-page web dashboard working on local built with Streamlit, aimed at a Maintenance Operator who knows the machine but has no machine-learning background (NFR-6). The layout, sketched in Figure~\ref{fig:ui}.
+The user interface is a single-page web dashboard working on local that will be built with Streamlit, aimed at a Maintenance Operator who knows the machine but has no ML background (NFR-6). The initial layout, sketched in Figure~\ref{fig:ui}.
 
 
 \begin{figure}[H]\centering
 \includegraphics[width=0.95\textwidth]{figures/InterfaceDesign.jpg}
-\caption{Dashboard}
+\caption{Dashboard mock up design with Figma Make}
 \label{fig:ui}
 \end{figure}
 
 
 
 \begin{itemize}
-  \item \textbf{Status bar (top).} A colored badge (green for NORMAL, red for an anomaly) with the current failure mode; the \emph{model selector}, a dropdown listing the registered strategies used by the manager for the run-time switch (FR-18). The \emph{stream-control module}, with Start, Pause and Stop buttons and a rate selector, wired to IStreamControl.
-  \item \textbf{Live trends (center).} Real-time line chart per sensor: torque, rotational speed, air temperature, process temperature and tool wear (FR-15).
-  \item \textbf{Active-alerts panel (right).} Each active alert is showing the failure mode (acronym and plain English), a severity color, and the timestamp (FR-16). \emph{Clicking on it opens a detail pop-up} with the full information of FR-12, including the related sensor values; the pop-up is read-only and does not acknowledge anything. The panel offers a single \textbf{Acknowledge All} button: pressing it acknowledges every active alert in one action and produces \emph{one} confirmation toast; the cards then collapse into the acknowledged-history list underneath (FR-17). Individual card acknowledgement is also possible and is silent.
-  \item \textbf{Footer.} The measured end-to-end latency, the hold-out recall of the active model, the count of dropped records and the current stream state and rate, so the operator and the manager can check at a glance that the System is meeting NFR-1 and FR-9.
+  \item \textbf{Header:} 
+  A status bar with colors and current failure mode; the model selector, a drop-down listing the ML model used by the manager for the run-time switch (FR-18). The stream-control module with states that is wired to IStreamControl.
+  \item \textbf{Live trends (center):} Real-time line chart per sensor: torque, rotational speed, air temperature, process temperature and tool wear (FR-15).
+  \item \textbf{Active alerts panel (right):} Each active alert shows the failure mode, severity with color, and timestamp (FR-16).Clicking on it opens a pop-upp with full information on FR-12, including related sensor values. The pop-up is read-only and does not acknowledge anything. The panel has a single \textbf{Acknowledge All} button: pressing it acknowledges every active alert in one action and confirmation pop up. Individual acknowledgment is also possible and is silent.
+  \item \textbf{Footer:} The measured latency, the recall of the active model, current stream state and rate so the operator and the manager can check at a glance that the System is meeting NFR-1 and FR-9.
 \end{itemize}
 
 
@@ -310,54 +311,54 @@ The user interface is a single-page web dashboard working on local built with St
 
 \section{Requirements Traceability}
 
-The table maps every functional requirement, non-functional requirement and constraint of the RASD to the design elements that satisfy it.
+The table maps every functional requirement, non-functional requirement of the RASD to the design elements that satisfy it.
 \begin{table}[H]\small
-\begin{tabularx}{\textwidth}{>{\bfseries}p{2.2cm} Y >{\raggedright\arraybackslash}p{1.7cm}}
-\rowcolor{navy}\hc{RASD item} & \hc{Design element(s)} & \hc{Goal}\\
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm} Y >{\raggedright\arraybackslash}p{0.7cm}}
+\rowcolor{navy}\hc{RASD item} & \hc{Design element(s)} \\
 
-FR-1, FR-2 & DataStreamer.publishNext() with configurable delay (default 1 s, range [100 ms, 5 s]); rate selector wired to IStreamControl.setRate() (Fig. \ref{fig:comp}, \ref{fig:class}). & G3\\
+FR-1, FR-2 & \textbf{DataStreamer.publishNext()} with changeable delay (default 1 s, range [100 ms, 5 s]); rate selector wired to \textbf{IStreamControl.setRate()} (Fig. \ref{fig:comp}, \ref{fig:class}).\\
 
-FR-3, FR-4 & Subject.attach()/detach()/notifyObservers() and Observer.update() in push mode (Fig. \ref{fig:class}). & G5\\
+FR-3, FR-4 & \textbf{Subject}.attach()/detach()/notifyObservers() and \textbf{Observer}.update() in push mode (Fig. \ref{fig:class}). \\
 
-FR-5 & STREAM\_ENDED event emitted on the last row; ENDED state of the stream FSM. & G5\\
+FR-5 & STREAM\_ENDED event emitted on the last row; ENDED state of the stream FSM. \\
 
-FR-6, FR-7 & MLEngine.classify() delegating to the active PredictionStrategy.predict() (Fig. \ref{fig:class}, \ref{fig:seqpipe}). & G1, G2\\
+FR-6, FR-7 & \textbf{MLEngine.classify()} delegating to the active \textbf{PredictionStrategy.predict()} (Fig. \ref{fig:class}, \ref{fig:seqpipe}).\\
 
-FR-8 & MLEngine.setStrategy()/listStrategies(); strategy-switch sequence (Fig. \ref{fig:seqswitch}). & G4\\
+FR-8 & \textbf{MLEngine.setStrategy()/listStrategies()}; strategy-switch sequence (Fig. \ref{fig:seqswitch}).\\
 
-FR-9 & Concrete strategies trained offline and validated on the AI4I hold-out set, target recall $\geq$ 0.90 (will be in Section 5). & G1\\
+FR-9 & Concrete strategies trained offline and validated on the AI4I hold-out set, target recall $\geq$ 0.90 (will be in Section 5).\\
 
-FR-10 & RandomForestStrategy, DecisionTreeStrategy, XGBoostStrategy realizing PredictionStrategy. & G4\\
+FR-10 & \emph{RandomForestStrategy}, \emph{DecisionTreeStrategy}, \emph{XGBoostStrategy} realizing \textbf{PredictionStrategy}. \\
 
-FR-11, FR-12 & AlertManager.raiseAlert() producing an Alert with id, timestamp, mode, severity and offending values (Fig. \ref{fig:seqpipe}, \ref{fig:fsmalert}). & G2\\
+FR-11, FR-12 & \textbf{AlertManager.raiseAlert()} producing an Alert with id, timestamp, mode, severity and offending values (Fig. \ref{fig:seqpipe}, \ref{fig:fsmalert}). \\
 
-FR-13 & AlertManager.log : AlertLog persisted to file; queried through IAlertQuery. & G2\\
+FR-13 & AlertManager.log : AlertLog persisted to file, queried through IAlertQuery. \\
 
-FR-14 & HistoryLog, an additional Observer subscribed to the MLEngine that persists every ClassificationResult (bundle + mode) to file; read back by the Dashboard after a restart (2.4.6). Being one more Observer, it needs no change to the publishers, which is NFR-4 in action. & G5\\
+FR-14 & \textbf{HistoryLog}, an additional Observer subscribed to the \textbf{MLEngine} that persists every ClassificationResult (bundle + mode) to file,and reading back by the textbf{Dashboard} after a restart (2.4.6). \\
 
-FR-15, FR-16 & Dashboard.render(); live trend charts and alert notifications; detail pop-up on card click (Fig. \ref{fig:ui}, \ref{fig:seqack}). & G3\\
+FR-15, FR-16 & \textbf{Dashboard.render()} + live trend charts and alert notifications and detailed pop-up notification (Fig. \ref{fig:ui}, \ref{fig:seqack}). \\
 
-FR-17 & Dashboard acknowledge actions calling IAlertQuery.acknowledge() / acknowledgeAll(). (Fig. \ref{fig:seqack}, \ref{fig:fsmalert}). & G3\\
+FR-17 & Dashboard acknowledge actions calling \textbf{IAlertQuery.acknowledge()} / \textbf{acknowledgeAll()}. (Fig. \ref{fig:seqack}, \ref{fig:fsmalert}). \\
 
-FR-18 & Model selector calling MLEngine.setStrategy() (Fig. \ref{fig:seqswitch}, \ref{fig:ui}). & G4\\
+FR-18 & Model selector calling \textbf{MLEngine.setStrategy()} (Fig. \ref{fig:seqswitch}, \ref{fig:ui}). \\
 
-FR-19 & Dashboard handling of STREAM\_ENDED via ``Stream ended'' notice (Fig. \ref{fig:fsmstream}, \ref{fig:ui}). & G5\\
+FR-19 & \textbf{Dashboard} handling of STREAM\_ENDED via ``Stream ended'' notice (Fig. \ref{fig:ui}). \\
 
-FR-20 & DataStreamer realizing IStreamControl.start()/pause()/resume()/stop()/setRate(); Dashboard stream-control cluster driving the stream FSM (Fig. \ref{fig:fsmstream}, \ref{fig:ui}). & G5\\
+FR-20 & \textbf{DataStreamer} realizing \textbf{IStreamControl}.start()/pause()/resume()/stop()/setRate(); \textbf{Dashboard} stream-control cluster driving the stream FSM (Fig. \ref{fig:ui}). \\
 
-NFR-1 & Single-process push pipeline, latency measured and shown in the footer (will be in Section 5). & G3\\
+NFR-1 & Single-process push pipeline, latency measured and shown in the footer (will be in Section 5). \\
 
-NFR-2 & Four decoupled components communicating only through Observer notifications; independently restartable (2.4.6). & G5\\
+NFR-2 & Four decoupled components communicating only through Observer notifications.. (2.4.6). \\
 
-NFR-3 & Strategy pattern: a new model is one new class realizing PredictionStrategy, no edit to the MLEngine (2.5.3). & G4\\
+NFR-3 & Strategy pattern: a new model is one new class realizing \textbf{PredictionStrategy}, no edit to the \textbf{MLEngine} (2.5.3). \\
 
-NFR-4 & Observer pattern: a new observer subscribes through attach() with no edit to the publishers (2.5.2). & G5\\
+NFR-4 & Observer pattern: a new observer subscribes through attach() with no edit to the publishers (2.5.2). \\
 
-NFR-5 & Publishers hold no dependency on the Dashboard; crash-and-resubscribe case (2.4.6). & G5\\
+NFR-5 & Publishers hold no dependency on the Dashboard: crash-and-resubscribe case (2.4.6). \\
 
-NFR-6 & Failure modes are also in English beside the their acronyms ,and results have no additional detail how model is working internally. (Section 3). & --\\
+NFR-6 & Failure mode and results have no additional detail how model is working internally. (Section 3). \\
 
-NFR-7 & Single-laptop deployment, freely available dependencies, README-driven installation (will be in Section 5). & --\\
+NFR-7 & Freely available dependencies, README installation (will be in Section 5). &\\
 
 
 \end{tabularx}
@@ -372,10 +373,28 @@ NFR-7 & Single-laptop deployment, freely available dependencies, README-driven i
 
 \section{Implementation, Integration and Test Plan}
 
+\subsection{Implementation order}
 
+A
 
+\begin{enumerate}[leftmargin=1.6em]
+  \item The shared interfaces (Subject, Observer, PredictionStrategy, IAlertQuery, IStreamControl) and the data types (SensorBundle, ClassificationResult, Alert, FailureMode, Severity, StreamState).
+  \item The concrete strategies: Random Forest, Decision Tree and XGBoost, each trained offline on the AI4I training split and validated against the hold-out set (target recall at least 0.90, FR-9).
+  \item The MLEngine (Context + Observer + Subject).
+  \item The DataStreamer (Subject + IStreamControl).
+  \item The AlertManager (Observer + alert log + IAlertQuery).
+  \item The Dashboard (Observer + UI, wired to IAlertQuery and IStreamControl).
+\end{enumerate}
 
+\subsection{Integration order}
+Components are integrated following the pipeline.
 
+\begin{enumerate}
+  \item DataStreamer to MLEngine: the replayed stream is classified.
+  \item MLEngine to AlertManager: anomalous results become logged alerts.
+  \item MLEngine to Dashboard, and Dashboard to AlertManager (IAlertQuery): live-trends, status and alert notifications will appear. pop-up and acknowledge-all are performed on coming real log.
+  \item Dashboard to DataStreamer (IStreamControl): start, pause, resume, stop and rate change drive the real stream.
+\end{enumerate}
 
 \section{References}
 
