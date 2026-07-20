@@ -1,0 +1,7 @@
+{
+  "anomaly_recall": {
+    "RandomForest": 0.542,
+    "DecisionTree": 0.807,
+    "XGBoost": 0.735
+  }
+}
