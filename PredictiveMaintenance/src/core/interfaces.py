@@ -30,6 +30,11 @@ class Subject:
     def __init__(self):
         self._observers = []
 
+
+        # Counts observers that raised during notify. Non-zero means nothing
+        # crashed.
+        self.observer_failures = 0
+
     def attach(self, observer):
         if observer not in self._observers:
             self._observers.append(observer)
@@ -41,7 +46,20 @@ class Subject:
     def notify_observers(self, event):
         # Iterate over a copy so an observer may subscribe/unsubscribe.
         for observer in list(self._observers):
-            observer.update(event)
+            This is what makes
+
+            # RASD NFR-5 true in the code - 
+            # A Crush or Failing on Dashboard must not be able to stop the stream, the AlertManager or
+            # the HistoryLog. The failure is reported.
+            # Dashboard and the upstream pipeline are decoupled.
+            try:
+                observer.update(event)
+
+            except Exception as exc:
+                self.observer_failures +=1
+                print("[observer error] %s.update() raised %s: %s"
+                      % (type(observer).__name__, type(exc).__name__, exc),
+                      file=sys.stderr)                
 
 # Interface for prediction algorithms.
 class PredictionStrategy(ABC):
