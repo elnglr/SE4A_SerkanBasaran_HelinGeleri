@@ -106,7 +106,9 @@ UML & Unified Modeling Language, the notation used for all diagrams in this docu
 \rowcolor{navy}\hc{Version} & \hc{Date} & \hc{Author} & \hc{Description}\\
 1.0 & 06/07/2026 & S. Basaran, H. Geleri & Internal draft: first component and class views.\\
 2.0 & 15/07/2026 & S. Basaran, H. Geleri & Four-component architecture, Event-Pipeline architectural design.\\
-2.1 & 19/07/2026 & S. Basaran, H. Geleri & UI Design, FR and NFR mapping with goals
+2.1 & 19/07/2026 & S. Basaran, H. Geleri & UI Design, FR and NFR mapping with goals \\
+2.2 & 23/07/2026 & S. Basaran, H. Geleri & Testing and Validation
+
 \end{tabularx}
 \end{table}
 
@@ -169,7 +171,7 @@ PredictionStrategy & The Concrete strategy classes (used by MLEngine) & predict(
 
 
 \subsection{Class View}
-Figure~\ref{fig:class} decompose the components into classes and makes the two patterns explicit, namely Observer and Strategy. On the Observer side, the DataStreamer is a Concrete Subject; the MLEngine plays two roles at once (Observer of the DataStreamer, Subject for its own results); the AlertManager and the Dashboard are Concrete Observers. On the Strategy side, the MLEngine depends only on the PredictionStrategy interface, which the three concrete models realize (FR-10). The DataStreamer additionally realizes IStreamControl and the AlertManager realizes IAlertQuery; the Dashboard holds "use dependencies" on both.
+Figure~\ref{fig:class} decompose the components into classes and makes the two patterns explicit, namely Observer and Strategy. The The MLEngine plays three roles in total, split across the two patterns. On the Observer side, the DataStreamer is a Concrete Subject, the MLEngine is both an Observer of the DataStreamer and a Subject for its own results,and the AlertManager and the Dashboard are Concrete Observers. On the Strategy side, the MLEngine takes its third role, Context (Client): it depends only on the PredictionStrategy interface, which the three concrete models realize (FR-10). The DataStreamer additionally realizes IStreamControl and the AlertManager realizes IAlertQuery; the Dashboard holds "use dependencies" on both.
 
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth]{figures/DD_ClassView.pdf}
@@ -187,7 +189,7 @@ Figure~\ref{fig:class} decompose the components into classes and makes the two p
 \rowcolor{navy}\hc{Class} & \hc{Pattern role} & \hc{Responsibility}\\
 DataStreamer & Concrete Subject & Reads AI4I rows and publishes them with the delay (FR-1, FR-2) and it notifies its observers with each SensorBundle (FR-3), so on it outputs STREAM\_ENDED after the last row (FR-5), it provides IStreamControl so the stream can be started, paused, resumed and stopped from the Dashboard .\\
 
-MLEngine & Observer + Subject & Receives bundles, classifies each one by forwarding to the active strategy (FR-6, FR-7), and notifies its observers with the ClassificationResult. Exposes setStrategy() and listStrategies() so the model can be swapped at run time (FR-8, FR-18).\\
+MLEngine & Observer, Subject, Client & Receives bundles, classifies each one by forwarding to the active strategy (FR-6, FR-7), and notifies its observers with the ClassificationResult. Exposes setStrategy() and listStrategies() so the model can be swapped at run time (FR-8, FR-18).\\
 
 Prediction Strategy & Strategy interface & Declares predict(bundle) : FailureMode, the single operation the MLEngine relies on.\\
 
@@ -255,7 +257,7 @@ Figure~\ref{fig:seqack} details the alert interaction on the Dashboard, consider
 The state machine (Figure~\ref{fig:fsmalert}) describes a single alert from pop-up to dismissal. A non-normal classification raises the alert (FR-11); the operator acknowledges it, either individually or through acknowledge-all (FR-17). The acknowledgment is attached to the acknowledgeAll trigger only, as decided in 2.4.3.
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.9\textwidth]{DD_FSM_Alert}
+\includegraphics[width=0.9\textwidth]{figures/DD_FSM_Alert.pdf}
 \caption{Alert lifecycle state machine.}
 \label{fig:fsmalert}
 \end{figure}
@@ -286,12 +288,12 @@ It has 3 different strategies(RandomForest/ DecisionTree / XGBoost) for predicti
 
 
 \section{User Interface Design}
-The user interface is a single-page web dashboard working on local that will be built with Streamlit, aimed at a Maintenance Operator who knows the machine but has no ML background (NFR-6). The initial layout, sketched in Figure~\ref{fig:ui}.
+The user interface is a single-page web dashboard working on local that will be built with Streamlit, aimed at a Maintenance Operator who knows the machine but has no ML background (NFR-6). The Final layout, sketched in Figure~\ref{fig:ui}.
 
 
 \begin{figure}[H]\centering
-\includegraphics[width=0.95\textwidth]{figures/InterfaceDesign.jpg}
-\caption{Dashboard mock up design with Figma Make}
+\includegraphics[width=0.95\textwidth]{figures/dashboard_3x.png}
+\caption{Dashboard Design}
 \label{fig:ui}
 \end{figure}
 
@@ -370,34 +372,113 @@ NFR-7 & Freely available dependencies, README installation (will be in Section 5
 
 
 
-
 \section{Implementation, Integration and Test Plan}
 
 \subsection{Implementation order}
 
-A
+The order below follows the dependencies: each item can be compiled and tested using only the items above it.
 
 \begin{enumerate}[leftmargin=1.6em]
-  \item The shared interfaces (Subject, Observer, PredictionStrategy, IAlertQuery, IStreamControl) and the data types (SensorBundle, ClassificationResult, Alert, FailureMode, Severity, StreamState).
-  \item The concrete strategies: Random Forest, Decision Tree and XGBoost, each trained offline on the AI4I training split and validated against the hold-out set (target recall at least 0.90, FR-9).
-  \item The MLEngine (Context + Observer + Subject).
-  \item The DataStreamer (Subject + IStreamControl).
-  \item The AlertManager (Observer + alert log + IAlertQuery).
-  \item The Dashboard (Observer + UI, wired to IAlertQuery and IStreamControl).
+  \item \textbf{Shared interfaces and data types.} Subject, Observer, PredictionStrategy, IAlertQuery and IStreamControl, together with SensorBundle, ClassificationResult, Alert, FailureMode, Severity and StreamState. 
+  
+  \item \textbf{Data preparation.} Reading the AI4I file, building the feature vector, and reducing the five binary failure flags of a row to the single FailureMode the System works with. Both the offline training and the run-time prediction rely on it.
+  
+  \item \textbf{The concrete strategies.} Random Forest, Decision Tree and XGBoost (Concrete Strategies), each trained offline on the AI4I training split and validated against the hold-out set (FR-9, FR-10). At the end of this step the trained models exist, so the components above have a classifier to work with.
+  \item \textbf{The DataStreamer} (Concrete Subject + IStreamControl), including the stream state machine of RASD FSM-1.
+  \item \textbf{The MLEngine} (Observer + Subject + Context of the Strategy pattern).
+  \item \textbf{The subscribers}, one at a time: the AlertManager (Observer + alert log + IAlertQuery) first, since alerting is the primary purpose of the System, then the HistoryLog (FR-14), then the Dashboard state. None of the three knows about the others.
+  
+  \item \textbf{The Dashboard user interface}, wired to IAlertQuery and IStreamControl. It comes last because it is the only subcomponent that needs all the others to exist before it can display anything.
 \end{enumerate}
 
 \subsection{Integration order}
-Components are integrated following the pipeline.
+Components are integrated following the pipeline, which can be referred to in the component-view figure (Figure~\ref{fig:comp}). Every step below can be executed and checked before the next one is started.
 
-\begin{enumerate}
-  \item DataStreamer to MLEngine: the replayed stream is classified.
-  \item MLEngine to AlertManager: anomalous results become logged alerts.
-  \item MLEngine to Dashboard, and Dashboard to AlertManager (IAlertQuery): live-trends, status and alert notifications will appear. pop-up and acknowledge-all are performed on coming real log.
-  \item Dashboard to DataStreamer (IStreamControl): start, pause, resume, stop and rate change drive the real stream.
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{DataStreamer to MLEngine.} A Replayed row becomes a SensorBundle and leaves the MLEngine as a ClassificationResult. A temporary collector observer is attached to confirm that one input row produces exactly one classified result.
+  
+  \item \textbf{MLEngine to AlertManager.} Non-normal(Anomalies) results become logged alerts. Neither publisher is modified to make this work, which is the proof of the decoupling claimed in NFR-2.
+  
+  \item \textbf{MLEngine to HistoryLog.} Every reading and its classification are appended to the history log (FR-14). No publisher changes, this time demonstrating NFR-4.
+  
+  \item \textbf{MLEngine to Dashboard, and Dashboard to AlertManager through IAlertQuery.} Live trends, status and alert notifications appear. 
+  The detailed pop-up notification and acknowledge-all operate on the real alert log. This is the only dependency between two subscribers, and it is read-only: the AlertManager remains unaware that a Dashboard exists.
+  \item \textbf{Dashboard to DataStreamer through IStreamControl.} Start, pause, resume, stop and the rate of replay drive the real stream, completing the loop between the operator and the pipeline (FR-20).
+  
 \end{enumerate}
 
-\section{References}
 
+
+
+
+\subsection{Test plan}
+
+\subsubsection{Testing approach}
+
+Following the V model, verification is applied at four levels, in the incremental order of 5.2. \emph{Unit} tests exercise a single class on its own. \emph{Integration} tests connect two real components and check that the event published by one is understood by the other.
+
+At unit and integration level the trained models are replaced by fake strategies that always return a fixed FailureMode.
+
+Most tests are \emph{black box} (functional): the criterion comes from the RASD specification, so they test what the System is supposed to do, and they exercise only the operations published by the interfaces.
+
+One test is \emph{white box} (structural): the restart of a stopped stream. It tests what the program does rather than what it is supposed to do. FSM-1 defines the states and the transitions of the stream. The test asserts that the thread terminates after a stop and that a restart publishes the first row again, which are statements about the implementation.
+
+
+
+\subsubsection{The tests}
+The tests are written together with the subcomponent they cover. The table lists what each one verifies, at which level it runs and how its cases were derived.
+
+\begin{table}[H]\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} Y >{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{1.9cm}}
+\rowcolor{navy}\hc{Test} & \hc{What it verifies} & \hc{Level and derivation} & \hc{Requirement}\\
+
+
+Subscription at run time & attach() starts the delivery of events to an observer and detach() stops it, while the Subject keeps publishing. & Unit, black box & FR-3, FR-4\\
+
+
+Classification and publication & One SensorBundle entering the MLEngine produces exactly one ClassificationResult, carrying the mode returned by the active strategy. & Unit, black box & FR-6, FR-7\\
+
+
+Strategy switch & setStrategy() changes the mode produced for the same input, without restarting the stream. & Unit, black box & FR-8, FR-18\\
+
+
+Alert conditions & A non-normal result raises exactly one alert with the expected mode and severity, and a normal result raises none. & Integration, black box & FR-11, FR-12\\
+
+
+Acknowledgement & Acknowledging removes an alert from the active set, individually or as a batch, while the log keeps every alert ever raised. & Integration, black box & FR-13, FR-17\\
+
+
+Dashboard status & The status follows the last classification and then switches to the stream-ended notice when STREAM\_ENDED arrives. & Integration, black box & FR-19\\
+
+
+Crashing subscriber & A Dashboard that raises on every notification stops neither the stream nor the AlertManager, and the failure is recorded. Dashboard Crash does not affect the other components. Pipeline still runs without it due to decoupled struccture & Integration, black box & NFR-5\\
+
+
+Stream control guards & In each state of FSM-1 only the transitions that the specification allows are enabled. & Unit, black box & FR-20, FSM-1\\
+
+
+Invalid control requests & Calling a control operation from a state in which it is not allowed leaves the state untouched. & Unit, pre-condition violation & FR-20, FSM-1\\
+
+
+Replay rate bounds & A rate requested outside the allowed range is clamped to the nearest bound instead of being accepted. & Unit, boundary value analysis & FR-2\\
+
+
+Stream lifecycle and restart & Pause freezes the position, resume continues from it, stop ends the replay, and a restart replays from the first row. & Unit, white box & FR-20, FSM-1\\
+End of data & Reaching the last row publishes STREAM\_ENDED once; a stop issued by the operator does not publish it. & Unit, black box & FR-5\\
+Data preparation & The five failure flags reduce to one FailureMode per row, and the feature vector keeps the column order the models were trained on. & Unit, black box & FR-6\\
+\end{tabularx}
+\end{table}
+
+
+\section{References}
+\begin{itemize}
+    \item M. Camilli. \textit{Software Engineering (for Automation)} -- Course Lecture Notes. Politecnico di Milano, 2025/2026 [Modular Design, Design Patterns, Verification \& Validation].
+  \item E. Gamma, R. Helm, R. Johnson, J. Vlissides. \textit{Design Patterns: Elements of Reusable Object-Oriented Software}. Addison-Wesley, 1994.
+  \item M. Pezz\`e, M. Young. \textit{Software Testing and Analysis: Process, Principles, and Techniques}. John Wiley \& Sons, 2008.
+  \item S. Matzka. \textit{Explainable Artificial Intelligence for Predictive Maintenance Applications}. Proc. Third International Conference on Artificial Intelligence for Industries (AI4I) 2020, IEEE, pp. 69--74. \url{https://ieeexplore.ieee.org/document/9253083}
+  \item UCI Machine Learning Repository. \textit{AI4I 2020 Predictive Maintenance Dataset} (ID 601). \url{https://archive.ics.uci.edu/dataset/601}
+\end{itemize}
 
 
 
