@@ -48,7 +48,7 @@ class Subject:
         for observer in list(self._observers):
             
 
-            # This is what makes RASD NFR-5 true in the code. 
+            # This is what makes RASD NFR-5 true in the code - 
             # A Crush or Failing on Dashboard must not be able to stop the stream, the AlertManager or
             # the HistoryLog. The failure is reported.
             # Dashboard and the upstream pipeline are decoupled.
