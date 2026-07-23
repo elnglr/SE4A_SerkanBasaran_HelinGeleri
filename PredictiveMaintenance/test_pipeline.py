@@ -1,3 +1,13 @@
+"""
+Unit and integration tests are done here considering components and their integrated behavior check.
+
+Run from anywhere:
+    python tests/test_pipeline.py
+or
+    python -m pytest tests/test_pipeline.py -q
+"""
+
+
 import os
 import sys
 

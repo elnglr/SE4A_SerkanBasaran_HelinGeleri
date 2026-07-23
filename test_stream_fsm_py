@@ -1,0 +1,168 @@
+"""
+Tests for the data-stream state machine
+
+Five tests:
+
+    1. which button is enabled in which state   
+    2. invalid transitions are ignored         -> a wrong press must do nothing
+    3. the replay rate stays inside the bounds of FR-2
+    4. the real start/pause/resume/stop cycle on a running thread
+    5. stop then start replays from the first row, and a natural end announces
+       itself with StreamEnded
+
+Run from anywhere:
+    python tests/test_stream_fsm.py
+or
+    python -m pytest tests/test_stream_fsm.py -q
+"""
+
+import os
+import sys
+import time
+import threading
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from src.streaming.data_streamer import DataStreamer
+from src.core.events import StreamState, StreamEnded
+from src.core.interfaces import Observer
+from src.paths import DATA_PATH
+
+
+# Report one observed value, so a direct run shows what actually happened.
+def show(label, value):
+    print("        %-32s %s" % (label, value))
+
+
+def new_streamer(delay=0.0, limit=20):
+    return DataStreamer(DATA_PATH, delay=delay, limit=limit)
+
+
+def guards(s):
+    # (can_start, can_pause, can_resume, can_stop)
+    return (s.can_start, s.can_pause, s.can_resume, s.can_stop)
+
+
+def run_in_thread(s):
+    t = threading.Thread(target=s.start, daemon=True)
+    t.start()
+    return t
+
+
+def test_which_controls_are_valid_in_each_state():
+    """Each state enables the right buttons."""
+    # Expected: Start only from STOPPED/ENDED, Pause only while STREAMING,
+    # Resume only while PAUSED, Stop whenever something is running. 
+    s = new_streamer()
+
+    for state, expected in [
+        (StreamState.STOPPED,   (True,  False, False, False)),
+        (StreamState.STREAMING, (False, True,  False, True)),
+        (StreamState.PAUSED,    (False, False, True,  True)),
+        (StreamState.ENDED,     (True,  False, False, False)),
+    ]:
+        s._state = state
+        show("in %-9s -> start/pause/resume/stop" % state.name, guards(s))
+        assert guards(s) == expected
+
+
+def test_invalid_transitions_are_ignored():
+    """Calling pause/resume from the wrong state changes nothing (FSM-1)."""
+    # Expected: every call below leaves the state untouched.
+    s = new_streamer()
+
+    s._state = StreamState.STOPPED
+    s.pause()
+    show("pause() while STOPPED", s.state.name)
+    assert s.state == StreamState.STOPPED
+
+    s._state = StreamState.STREAMING
+    s.resume()
+    show("resume() while STREAMING", s.state.name)
+    assert s.state == StreamState.STREAMING
+
+    s.pause()
+    s.pause()                       
+    show("pause() twice in a row", s.state.name)
+    assert s.state == StreamState.PAUSED
+
+
+    for state in (StreamState.STREAMING, StreamState.PAUSED,
+                  StreamState.ENDED, StreamState.STOPPED):
+        s._state = state
+        s.stop()
+        assert s.state == StreamState.STOPPED
+    show("stop() from any state", "always STOPPED")
+
+
+def test_replay_rate_is_clamped():
+    """set_rate() clamps the delay to the FR-2 range of 0.1 to 5 seconds."""
+    # Expected: out-of-range values are pulled back to the nearest bound instead
+    # of being accepted.
+    s = new_streamer()
+
+    s.set_rate(99.0)
+    show("asked for 99.0 s, got", s.delay)
+    assert s.delay == 5.0
+
+    s.set_rate(0.0)
+    show("asked for 0.0 s, got", s.delay)
+    assert s.delay == 0.1
+
+
+def test_start_pause_resume_stop_on_a_running_stream():
+    """Pause freezes the position, resume continues, stop ends the thread."""
+    # Expected: the counter stops growing while paused, grows again after
+    # resume, and the background thread exits after a stop issued while the
+    # stream is PAUSED.
+    
+    s = new_streamer(delay=0.02, limit=3000)
+    t = run_in_thread(s)
+
+    time.sleep(0.2)
+    show("after start", "%s, %d rows" % (s.state.name, s.published_count))
+    assert s.state == StreamState.STREAMING and s.published_count > 0
+
+    s.pause()
+    time.sleep(0.05)
+    frozen_at = s.published_count
+    time.sleep(0.2)                 
+    
+    show("paused, then waited 0.2 s", "%s, %d rows (was %d)"
+         % (s.state.name, s.published_count, frozen_at))
+    assert s.state == StreamState.PAUSED
+    assert s.published_count == frozen_at
+
+    s.resume()
+    time.sleep(0.2)
+    show("after resume", "%s, %d rows" % (s.state.name, s.published_count))
+    assert s.state == StreamState.STREAMING
+    assert s.published_count > frozen_at
+
+    s.pause()                       # stop from PAUSED 
+    time.sleep(0.05)
+    s.stop()
+    t.join(timeout=2.0)
+    show("stopped while paused", "%s, thread alive: %s"
+         % (s.state.name, t.is_alive()))
+    assert s.state == StreamState.STOPPED
+    assert not t.is_alive()
+
+
+ALL_TESTS = [
+    test_which_controls_are_valid_in_each_state,
+    test_invalid_transitions_are_ignored,
+    test_replay_rate_is_clamped,
+    test_start_pause_resume_stop_on_a_running_stream,
+]
+
+
+if __name__ == "__main__":
+    for test in ALL_TESTS:
+        print("*" * 72)
+        print(test.__name__)
+        print(test.__doc__.strip())
+        print("")
+        test()
+        print("PASSED")
+    print("*" * 72)

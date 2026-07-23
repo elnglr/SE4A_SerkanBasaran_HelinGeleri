@@ -35,6 +35,8 @@ built on two design patterns:
       logs/                        alert and history logs written at runtime
       train.py                     trains and saves the three models
       run_pipeline.py              runs the pipeline headless (no web UI)
+      test_pipeline.py             unit and integration testing
+      test_stream_fsm.py           testing on stream lifecycle (Dashboard-DataStreamer)
       requirements.txt
 
 ## Install
@@ -77,18 +79,6 @@ into `venv/`. It takes a couple of minutes on a first run.
     python -c "import pandas, sklearn, xgboost, streamlit, altair; print('checked')"
 
 If it prints `checked`, continue to the *Run* section.
-
-### If something goes wrong
-
-* **Installing `xgboost` fails.** It is only needed for the third prediction
-  strategy. You can delete the `xgboost` line from `requirements.txt` and rerun
-  step 3 - `train.py` skips the model if the library is missing, and the other
-  two strategies (Decision Tree, Random Forest) keep working. Do not select
-  "XGBoost" in the dashboard in that case.
-
-* **You do not want the notebook.** The last three lines of `requirements.txt`
-  (`matplotlib`, `seaborn`, `jupyter`) are only used by `data_analysis.ipynb`.
-  Removing them does not affect the pipeline or the dashboard.
 
 ## Run
 
